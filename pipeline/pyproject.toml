@@ -1,0 +1,33 @@
+[project]
+name = "pipeline"
+version = "0.1.0"
+description = "Data pipeline for the Housing Pledge Tracker"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "httpx",
+  "pandas",
+  "psycopg[binary]",
+  "rapidfuzz",
+  "numpy",
+  "pyyaml",
+]
+
+[project.scripts]
+pipeline = "pipeline.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

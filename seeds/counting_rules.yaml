@@ -1,0 +1,130 @@
+# Best-guess counting rules for the 200,000 new affordable homes goal.
+# The city has not published rules by program. Each rule states what we assume, how sure we are,
+# and why. The dashboard shows a marker on any number that depends on a rule below "high".
+#
+# counts: yes | no | city_counts_no_new_home
+# confidence: high | medium_high | medium | low
+
+last_checked: 2026-11-17
+
+rules:
+  - rule_id: city_financed_new
+    program: "City-financed new construction: rental, supportive, senior and Open Door homeownership"
+    channel: city_financed
+    counts: yes
+    counts_when: "Loan closing and regulatory agreement"
+    confidence: high
+    basis: "The production dataset defines the start date as the loan closing and regulatory agreement date. The Mayor's Management Report counts financed new construction."
+    sources:
+      - https://data.cityofnewyork.us/api/views/hg8x-zxpr/columns.json
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: public_land_new
+    program: "City-financed homes on public land and New York City Housing Authority campuses"
+    channel: city_financed
+    counts: yes
+    counts_when: "Loan closing"
+    confidence: high
+    basis: "Indicator definitions list the Housing Development Corporation, Economic Development Corporation and Housing Authority among the producers the housing agency counts."
+    sources:
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: tax_incentive_421a_485x
+    program: "421-a tax break homes (last projects finishing under the completion extension) and 485-x tax incentive homes"
+    channel: required_share
+    counts: yes
+    counts_when: "Near the end of construction, when the tax benefit is secured"
+    confidence: medium_high
+    basis: "The city's Fiscal Year 2024 new construction count included 7,833 homes from 421-a and inclusionary zoning with no subsidy. 485-x replaced 421-a. A housing tracker's method notes say 421-a homes are counted near the end of construction."
+    sources:
+      - https://thenyhc.org/2024/07/31/fy2024-nyc-affordable-housing-production-record-production-and-focus-on-deep-income/
+      - https://tracker.thenyhc.org/wp-content/uploads/2024/06/NYHC-Tracker-2024-Web.pdf
+
+  - rule_id: inclusionary_housing
+    program: "Mandatory and voluntary Inclusionary Housing homes"
+    channel: required_share
+    counts: yes
+    counts_when: "Near completion, at the notice of intent to market"
+    confidence: medium_high
+    basis: "Included in the Fiscal Year 2024 count. The Department of City Planning is named among the sources the housing agency counts."
+    sources:
+      - https://thenyhc.org/2024/07/31/fy2024-nyc-affordable-housing-production-record-production-and-focus-on-deep-income/
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: universal_affordability_preference
+    program: "Universal Affordability Preference homes"
+    channel: required_share
+    counts: yes
+    counts_when: "Near completion"
+    confidence: medium
+    basis: "Income-restricted under a regulatory agreement; usually paired with 485-x."
+    sources: []
+
+  - rule_id: office_conversion_467m
+    program: "Office-to-home conversions (467-m affordable share)"
+    channel: required_share
+    counts: yes
+    counts_when: "Near completion"
+    confidence: medium
+    basis: "Income-restricted and administered by the housing agency."
+    sources: []
+
+  - rule_id: state_financed
+    program: "State-financed projects in the city (Homes and Community Renewal)"
+    channel: city_financed
+    counts: yes
+    counts_when: "Loan closing"
+    confidence: medium
+    basis: "Indicator definitions name the state housing agency among counted producers. Assumed counted when the city co-finances; unclear otherwise."
+    sources:
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: accessory_dwelling_units
+    program: "Accessory dwelling units with affordability terms (Plus One)"
+    channel: city_financed
+    counts: yes
+    counts_when: "Loan closing"
+    confidence: low
+    basis: "Income-restricted by agreement in exchange for city financing. Small numbers."
+    sources:
+      - https://www.housingwire.com/articles/nyc-affordable-housing-200000/
+
+  - rule_id: down_payment_assistance
+    program: "Down payment assistance for first-time buyers"
+    channel: city_financed
+    counts: city_counts_no_new_home
+    counts_when: "Purchase closing"
+    confidence: high
+    basis: "A housing tracker notes the city's new construction figures include households receiving down payment assistance. Shown as its own flagged slice because no new home is built."
+    sources:
+      - https://tracker.thenyhc.org/wp-content/uploads/2026/06/NYHC-Tracker-2026_Digital.pdf
+
+  - rule_id: market_rate_in_mixed_income
+    program: "Market-rate homes in mixed-income projects"
+    channel: unknown
+    counts: no
+    counts_when: null
+    confidence: high
+    basis: "Reported separately as additional unrestricted starts, not counted toward the plan."
+    sources:
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: stabilization_assistance
+    program: "Stabilization housing assistance"
+    channel: unknown
+    counts: no
+    counts_when: null
+    confidence: high
+    basis: "Indicator definitions say these homes are not counted toward a mayoral housing plan."
+    sources:
+      - https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+
+  - rule_id: preservation
+    program: "Preserved homes and Housing Authority conversions"
+    channel: unknown
+    counts: no
+    counts_when: null
+    confidence: high
+    basis: "Counted toward the separate 200,000 preservation goal, not the 200,000 new homes."
+    sources:
+      - https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf

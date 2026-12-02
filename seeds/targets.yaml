@@ -1,0 +1,62 @@
+# Goals and the yearly ramp for new affordable homes.
+# kind: published (stated by the city), interpolated (straight line between published points),
+#       derived (our arithmetic so the decade adds up to the goal). Show the kind on every chart.
+
+decade:
+  first_fiscal_year: 2027
+  last_fiscal_year: 2036
+  first_day: 2026-07-01
+  last_day: 2036-06-30
+  decided_on: 2026-11-17
+
+goals:
+  - metric: new_affordable
+    value: 200000
+    kind: published
+    note: "Any new home whose occupancy is restricted by household income (Local Law 167 of 2023 definition)."
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+  - metric: deeply_affordable
+    value: 90000
+    kind: published
+    note: "Homes for households at or below 60 percent of Area Median Income."
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+  - metric: formerly_homeless
+    value: 28000
+    kind: published
+    note: "Homes reserved for households leaving shelter."
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+  - metric: preserved
+    value: 200000
+    kind: published
+    note: "Separate preservation goal. Never added to the 200,000 new homes."
+    source_url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf
+
+# Ramp for new affordable homes started per fiscal year.
+# The plan states floors ("over 14,000" and "over 21,000"), so actuals above these are on pace.
+# Holding 21,000 flat after Fiscal Year 2031 would total 192,500, which is 7,500 short.
+# Fiscal Years 2032 to 2036 are therefore set at 22,500 so the decade totals exactly 200,000.
+ramp:
+  - { fiscal_year: 2027, value: 14000, kind: published, note: "Plan says over 14,000 new homes in Fiscal Year 2027" }
+  - { fiscal_year: 2028, value: 15750, kind: interpolated }
+  - { fiscal_year: 2029, value: 17500, kind: interpolated }
+  - { fiscal_year: 2030, value: 19250, kind: interpolated }
+  - { fiscal_year: 2031, value: 21000, kind: published, note: "Plan says over 21,000 new homes a year by Fiscal Year 2031" }
+  - { fiscal_year: 2032, value: 22500, kind: derived }
+  - { fiscal_year: 2033, value: 22500, kind: derived }
+  - { fiscal_year: 2034, value: 22500, kind: derived }
+  - { fiscal_year: 2035, value: 22500, kind: derived }
+  - { fiscal_year: 2036, value: 22500, kind: derived }
+ramp_source_url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf
+ramp_total_check: 200000
+
+# City-financed share of the ramp, where the plan states it.
+city_financed:
+  - { fiscal_year: 2027, value: 8000, kind: published, note: "About 8,000 subsidized homes a year in Fiscal Years 2027 and 2028" }
+  - { fiscal_year: 2028, value: 8000, kind: published }
+
+other_commitments:
+  - { metric: senior_homes_per_year, value: 1000, fiscal_years: [2027, 2028], kind: published }
+  - { metric: housing_capital_dollars_five_years, value: 22000000000, kind: published, note: "Housing agency and Housing Authority capital over five years" }
+
+reference_lines:
+  - { metric: average_needed_per_year, value: 20000, kind: derived, note: "200,000 divided by ten years" }

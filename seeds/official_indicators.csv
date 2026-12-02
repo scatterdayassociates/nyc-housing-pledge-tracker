@@ -1,0 +1,63 @@
+fiscal_year,indicator,value,unit,report,source_url,note
+2022,total_affordable_starts,17461,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2023,total_affordable_starts,25453,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2024,total_affordable_starts,26457,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2025,total_affordable_starts,28852,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2026,total_affordable_starts,26913,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2022,new_construction_share_of_starts,63,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2023,new_construction_share_of_starts,53,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2024,new_construction_share_of_starts,60,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2025,new_construction_share_of_starts,48,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2026,new_construction_share_of_starts,49,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2026,new_construction_starts,13121,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Exact figure in the report narrative
+2026,preservation_starts,13792,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Exact figure in the report narrative
+2022,total_affordable_completions,23744,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2023,total_affordable_completions,25685,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2024,total_affordable_completions,25450,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2025,total_affordable_completions,22418,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2026,total_affordable_completions,26971,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2022,new_construction_share_of_completions,42,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2023,new_construction_share_of_completions,37,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2024,new_construction_share_of_completions,51,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2025,new_construction_share_of_completions,56,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2026,new_construction_share_of_completions,69,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2022,extremely_low_income_share_of_starts,22,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,0 to 30 percent of Area Median Income
+2023,extremely_low_income_share_of_starts,22,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,0 to 30 percent of Area Median Income
+2024,extremely_low_income_share_of_starts,20,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,0 to 30 percent of Area Median Income
+2025,extremely_low_income_share_of_starts,19,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,0 to 30 percent of Area Median Income
+2026,extremely_low_income_share_of_starts,29,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,0 to 30 percent of Area Median Income
+2022,very_low_income_share_of_starts,19,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,31 to 50 percent of Area Median Income
+2023,very_low_income_share_of_starts,22,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,31 to 50 percent of Area Median Income
+2024,very_low_income_share_of_starts,22,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,31 to 50 percent of Area Median Income
+2025,very_low_income_share_of_starts,18,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,31 to 50 percent of Area Median Income
+2026,very_low_income_share_of_starts,27,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,31 to 50 percent of Area Median Income
+2022,homeownership_share_of_starts,6,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2023,homeownership_share_of_starts,4,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2024,homeownership_share_of_starts,8,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2025,homeownership_share_of_starts,8,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2026,homeownership_share_of_starts,6,percent,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Rounded
+2022,lottery_applicants_approved,6585,households,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New construction homes
+2023,lottery_applicants_approved,8903,households,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New construction homes
+2024,lottery_applicants_approved,9305,households,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New construction homes
+2025,lottery_applicants_approved,9869,households,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New construction homes
+2026,lottery_applicants_approved,10633,households,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New construction homes
+2022,median_days_to_approve_lottery_applicant,163,days,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Certificate of occupancy to applicant approval
+2023,median_days_to_approve_lottery_applicant,192,days,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Certificate of occupancy to applicant approval
+2024,median_days_to_approve_lottery_applicant,191,days,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Certificate of occupancy to applicant approval
+2025,median_days_to_approve_lottery_applicant,142,days,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Certificate of occupancy to applicant approval
+2026,median_days_to_approve_lottery_applicant,136,days,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Certificate of occupancy to applicant approval
+2022,homeless_units_started,2305,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2023,homeless_units_started,3581,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2024,homeless_units_started,4154,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2025,homeless_units_started,4244,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2026,homeless_units_started,4742,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,New and preserved
+2026,supportive_units_started,2546,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Part of homeless units started
+2026,total_affordable_starts_target,20000,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Target
+2027,total_affordable_starts_target,28000,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Target
+2026,total_affordable_completions_target,18500,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Target
+2027,total_affordable_completions_target,23500,homes,Mayor's Management Report Fiscal Year 2026,https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf,Target
+2024,new_construction_starts,14706,homes,Fiscal Year 2024 production announcement as summarized by New York Housing Conference (July 2024),https://thenyhc.org/2024/07/31/fy2024-nyc-affordable-housing-production-record-production-and-focus-on-deep-income/,Earlier vintage; the Fiscal Year 2026 report's share implies about 15900
+2024,new_construction_starts_subsidized,6873,homes,Fiscal Year 2024 production announcement as summarized by New York Housing Conference (July 2024),https://thenyhc.org/2024/07/31/fy2024-nyc-affordable-housing-production-record-production-and-focus-on-deep-income/,City subsidy
+2024,new_construction_starts_unsubsidized,7833,homes,Fiscal Year 2024 production announcement as summarized by New York Housing Conference (July 2024),https://thenyhc.org/2024/07/31/fy2024-nyc-affordable-housing-production-record-production-and-focus-on-deep-income/,421-a and inclusionary housing with no subsidy
+2026,financed_january_to_june_2026,12491,homes,Mayor's Office press release (August 11 2026),https://www.nyc.gov/mayors-office/news/2026/08/mamdani-administration-financed-more-than-12-000-affordable-home.html,New and preserved; second half of Fiscal Year 2026
+2026,connected_to_housing_january_to_june_2026,9970,people,Mayor's Office press release (August 11 2026),https://www.nyc.gov/mayors-office/news/2026/08/mamdani-administration-financed-more-than-12-000-affordable-home.html,Includes 4370 formerly homeless people

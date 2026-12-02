@@ -1,0 +1,235 @@
+# Sources for the Housing Pledge Tracker.
+#
+# identifier: the Open Data identifier, checked against public catalog pages on 2026-11-17.
+#   null means it still has to be found through catalog search (BUILD_PLAN.md section 5).
+# catalog_title: the exact title on the portal, kept literal so search finds it.
+# name: the same title with every abbreviation spelled out, for anything people read.
+# filter: field names and values are best guesses until confirmed from each dataset's metadata.
+# load: full (reload everything each run) or incremental (rows changed since the last success).
+# track_changes: true keeps past versions in raw.record_history so we can date status changes.
+
+portal: https://data.cityofnewyork.us
+catalog_search: https://api.us.socrata.com/api/catalog/v1?domains=data.cityofnewyork.us&q=
+
+datasets:
+  - key: hpd_production_buildings
+    identifier: hg8x-zxpr
+    catalog_title: "Affordable Housing Production by Building"
+    name: "Affordable Housing Production by Building"
+    publisher: "Department of Housing Preservation and Development"
+    role: "Backbone. Start date, completion dates, homes by income band, Building Identification Number, tax lot, council district."
+    load: full
+    link_keys: [project_id, building_id, bin, bbl]
+    track_changes: false
+
+  - key: hpd_production_projects
+    identifier: hq68-rnsi
+    catalog_title: "Affordable Housing Production by Project"
+    name: "Affordable Housing Production by Project"
+    publisher: "Department of Housing Preservation and Development"
+    role: "Project-level fields, including senior homes and planned tax benefit, used to assign the channel."
+    load: full
+    link_keys: [project_id]
+    track_changes: false
+
+  - key: landuse_projects
+    identifier: hgx4-8ukb
+    catalog_title: "Zoning Application Portal (ZAP) - Project Data"
+    name: "Zoning Application Portal, project data"
+    publisher: "Department of City Planning"
+    role: "Land use milestones (filed, noticed, certified, approved, completed), current milestone, environmental review number, inclusionary housing flags."
+    load: full
+    link_keys: [project_id, ceqr_number, ulurp_numbers]
+    track_changes: true
+
+  - key: landuse_lots
+    identifier: null
+    catalog_title: "Zoning Application Portal (ZAP) - BBL"
+    name: "Zoning Application Portal, tax lots"
+    publisher: "Department of City Planning"
+    role: "Every tax lot touched by each land use application."
+    load: full
+    link_keys: [project_id, bbl]
+    track_changes: false
+
+  - key: review_projects
+    identifier: did2-qzw3
+    catalog_title: "CEQR Projects"
+    name: "City Environmental Quality Review projects"
+    publisher: "Mayor's Office of Environmental Coordination"
+    role: "Environmental review number, project name, lead agency. Filed since 2005."
+    load: full
+    link_keys: [ceqr]
+    track_changes: false
+
+  - key: review_milestones
+    identifier: 8fj8-3sgg
+    catalog_title: "CEQR Project Milestones"
+    name: "City Environmental Quality Review project milestones"
+    publisher: "Mayor's Office of Environmental Coordination"
+    role: "Dated environmental review milestones."
+    load: full
+    link_keys: [ceqr]
+    track_changes: false
+
+  - key: review_locations
+    identifier: null
+    catalog_title: "CEQR Project Locations"
+    name: "City Environmental Quality Review project locations"
+    publisher: "Mayor's Office of Environmental Coordination"
+    role: "Tax lots for each environmental review."
+    load: full
+    link_keys: [ceqr, bbl]
+    track_changes: false
+
+  - key: dob_now_filings
+    identifier: w9ak-ipjd
+    catalog_title: "DOB NOW: Build – Job Application Filings"
+    name: "Department of Buildings NOW: Build, job application filings"
+    publisher: "Department of Buildings"
+    role: "New building job filings and approval dates in the current filing system."
+    load: incremental
+    filter: "job_type = 'New Building'"
+    link_keys: [bin, bbl, job_filing_number]
+    track_changes: false
+
+  - key: dob_legacy_filings
+    identifier: ic3t-wcy2
+    catalog_title: "DOB Job Application Filings"
+    name: "Department of Buildings job application filings (older system)"
+    publisher: "Department of Buildings"
+    role: "New building job filings from the older filing system."
+    load: incremental
+    filter: "job_type = 'NB'"
+    link_keys: [bin, bbl, job_number]
+    track_changes: false
+
+  - key: dob_now_permits
+    identifier: rbx6-tga4
+    catalog_title: "DOB NOW: Build – Approved Permits"
+    name: "Department of Buildings NOW: Build, approved permits"
+    publisher: "Department of Buildings"
+    role: "Permit issue dates. Pull only job filing numbers already linked to a project."
+    load: incremental
+    filter: "linked job filing numbers only"
+    link_keys: [job_filing_number, bin]
+    track_changes: false
+
+  - key: dob_legacy_permits
+    identifier: ipu4-2q9a
+    catalog_title: "DOB Permit Issuance"
+    name: "Department of Buildings permit issuance (older system)"
+    publisher: "Department of Buildings"
+    role: "Permit issue dates from the older system. Pull only linked job numbers."
+    load: incremental
+    filter: "linked job numbers only"
+    link_keys: [job_number, bin]
+    track_changes: false
+
+  - key: dob_now_certificates
+    identifier: pkdm-hqz6
+    catalog_title: "DOB NOW: Certificate of Occupancy"
+    name: "Department of Buildings NOW, certificates of occupancy"
+    publisher: "Department of Buildings"
+    role: "Temporary and final certificates of occupancy issued since March 2021."
+    load: incremental
+    link_keys: [bin, job_filing_name]
+    track_changes: false
+
+  - key: dob_legacy_certificates
+    identifier: null
+    catalog_title: "DOB Certificate Of Occupancy"
+    name: "Department of Buildings certificates of occupancy (older system)"
+    publisher: "Department of Buildings"
+    role: "Certificates issued before March 2021."
+    load: full
+    link_keys: [bin, job_number]
+    track_changes: false
+
+  - key: lotteries
+    identifier: vy5i-a666
+    catalog_title: "Advertised Lotteries on Housing Connect By Lottery"
+    name: "Housing Connect advertised lotteries, by lottery"
+    publisher: "Department of Housing Preservation and Development"
+    role: "Lottery dates and status (selecting tenants, all units filled). Since July 2020."
+    load: full
+    link_keys: [lottery_id]
+    track_changes: true
+
+  - key: lottery_buildings
+    identifier: nibs-na6y
+    catalog_title: "Advertised Lotteries on Housing Connect By Building"
+    name: "Housing Connect advertised lotteries, by building"
+    publisher: "Department of Housing Preservation and Development"
+    role: "Address, tax lot and homes by income band for each lottery building."
+    load: full
+    link_keys: [lottery_id, bbl, address]
+    track_changes: false
+
+  - key: housing_database
+    identifier: null
+    catalog_title: "Housing Database Project Level Files"
+    name: "Housing Database, project level"
+    publisher: "Department of City Planning"
+    role: "Every approved new building, alteration and demolition since 2010. Private pipeline and completions. Released twice a year; can also be downloaded from https://www.nyc.gov/site/planning/data-maps/open-data/dwn-housing-database.page"
+    load: full
+    link_keys: [job_number, bin, bbl]
+    track_changes: false
+
+  - key: tax_break_421a_letters
+    identifier: null
+    catalog_title: "421-a(16) Affordable New York Housing Program Completion Extension - Letters of Intent"
+    name: "421-a(16) Affordable New York Housing Program completion extension, letters of intent"
+    publisher: "Department of Housing Preservation and Development"
+    role: "Owner-reported affordable homes and expected completion dates for the last 421-a projects still being built."
+    load: full
+    link_keys: [bbl, address]
+    track_changes: true
+
+  - key: condo_units
+    identifier: null
+    catalog_title: "Digital Tax Map: Condominium Units"
+    name: "Department of Finance digital tax map, condominium units"
+    publisher: "Department of Finance"
+    role: "Maps condominium billing lots (7501 to 7599) to base lots. Confirm the right dataset during search."
+    load: full
+    link_keys: [condo_billing_bbl, unit_bbl]
+    track_changes: false
+
+  - key: community_districts
+    identifier: null
+    catalog_title: "Community Districts"
+    name: "Community district boundaries"
+    publisher: "Department of City Planning"
+    role: "Shapes for the Neighborhoods map. Download once and store in web/public as a static file."
+    load: full
+    link_keys: [boro_cd]
+    track_changes: false
+
+# Sources entered by hand (no open dataset). Re-check each when a new report comes out.
+manual_sources:
+  - name: "Mayor's Management Report and Preliminary Mayor's Management Report"
+    url: https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf
+    goes_to: seeds/official_indicators.csv
+    cadence: "September (full) and February (preliminary)"
+  - name: "Block by Block indicator definitions"
+    url: https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
+    goes_to: "method page, counting rules"
+  - name: "Block by Block: The Housing Plan for a New Era"
+    url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf
+    goes_to: seeds/targets.yaml
+  - name: "Fair Housing Growth Strategy draft report"
+    url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+    goes_to: "core.districts targets, entered by hand"
+  - name: "Affordable Housing Fast Track districts announcement"
+    url: https://nyc.gov/mayors-office/news/2026/10/mamdani-administration-puts-12-neighborhoods-on-fast-track-for-a
+    goes_to: seeds/fast_track_districts.csv
+  - name: "Land Inventory Fast Track Tracker (public land pipeline story map)"
+    url: https://storymaps.arcgis.com/stories/afce9e93d79847608fc846878e17db8e
+    goes_to: "later version; enter sites by hand"
+  - name: "Capital commitment plan and City Council budget reports"
+    url: https://council.nyc.gov/budget/wp-content/uploads/sites/54/2026/03/Department-of-Housing-Preservation-and-Development.pdf
+    goes_to: "mart.fuel, entered by hand each budget cycle"
+  - name: "Real Estate Board of New York quarterly new building filings report"
+    url: https://www.rebny.com/press-release/q1-2026-report-shows-increase-in-proposed-construction-activity-as-multifamily-unit-production-exceed-historical-averages/
+    goes_to: "mart.fuel, entered by hand each quarter"
