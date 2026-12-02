@@ -1,0 +1,301 @@
+"""Load the hand-checked seed files into their core tables.
+
+Each table is rebuilt from its file in one transaction, so the table always matches the file.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import date
+from pathlib import Path
+
+import psycopg
+import yaml
+
+from pipeline.settings import REPO_ROOT
+
+SEEDS_DIR = REPO_ROOT / "seeds"
+BOROUGHS = {1: "Manhattan", 2: "Bronx", 3: "Brooklyn", 4: "Queens", 5: "Staten Island"}
+# Highest community district number in each borough. Higher codes in the boundary file
+# (such as 164 for Central Park or 480 to 484 for airports and parks) are joint interest areas.
+DISTRICTS_PER_BOROUGH = {1: 12, 2: 12, 3: 18, 4: 14, 5: 3}
+
+
+def _blank_to_none(value: str | None):
+    return None if value is None or value.strip() == "" else value
+
+
+def _number(value: str | None):
+    value = _blank_to_none(value)
+    if value is None:
+        return None
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _counts_value(value) -> str:
+    # YAML 1.1 reads a bare yes or no as a boolean; the table stores the words.
+    if value is True:
+        return "yes"
+    if value is False:
+        return "no"
+    return str(value)
+
+
+def counting_rules_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    data = yaml.safe_load((seeds_dir / "counting_rules.yaml").read_text())
+    last_checked = data["last_checked"]
+    if isinstance(last_checked, str):
+        last_checked = date.fromisoformat(last_checked)
+    return [
+        (
+            rule["rule_id"],
+            rule["program"],
+            rule["channel"],
+            _counts_value(rule["counts"]),
+            rule.get("counts_when"),
+            rule["confidence"],
+            rule["basis"],
+            list(rule.get("sources") or []),
+            last_checked,
+        )
+        for rule in data["rules"]
+    ]
+
+
+def targets_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    """(metric, fiscal_year, value, kind, note, source_url) for every figure in targets.yaml."""
+    data = yaml.safe_load((seeds_dir / "targets.yaml").read_text())
+    rows: list[tuple] = []
+    for goal in data["goals"]:
+        rows.append(
+            (
+                goal["metric"],
+                None,
+                goal["value"],
+                goal["kind"],
+                goal.get("note"),
+                goal.get("source_url"),
+            )
+        )
+    for step in data["ramp"]:
+        rows.append(
+            (
+                "new_affordable",
+                step["fiscal_year"],
+                step["value"],
+                step["kind"],
+                step.get("note"),
+                data["ramp_source_url"],
+            )
+        )
+    for step in data.get("city_financed", []):
+        rows.append(
+            (
+                "city_financed",
+                step["fiscal_year"],
+                step["value"],
+                step["kind"],
+                step.get("note"),
+                data["ramp_source_url"],
+            )
+        )
+    for item in data.get("other_commitments", []):
+        for fiscal_year in item.get("fiscal_years") or [None]:
+            rows.append(
+                (
+                    item["metric"],
+                    fiscal_year,
+                    item["value"],
+                    item["kind"],
+                    item.get("note"),
+                    data["ramp_source_url"],
+                )
+            )
+    for line in data.get("reference_lines", []):
+        rows.append((line["metric"], None, line["value"], line["kind"], line.get("note"), None))
+    return rows
+
+
+def ramp_total(seeds_dir: Path = SEEDS_DIR) -> tuple[int, int]:
+    """(sum of the yearly ramp, the file's ramp_total_check)."""
+    data = yaml.safe_load((seeds_dir / "targets.yaml").read_text())
+    return sum(step["value"] for step in data["ramp"]), data["ramp_total_check"]
+
+
+def _csv_rows(path: Path) -> list[dict]:
+    with path.open(newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def official_indicators_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    return [
+        (
+            int(r["fiscal_year"]),
+            r["indicator"],
+            _number(r["value"]),
+            r["unit"],
+            r["report"],
+            r["source_url"],
+            _blank_to_none(r["note"]),
+        )
+        for r in _csv_rows(seeds_dir / "official_indicators.csv")
+    ]
+
+
+def published_benchmarks_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    return [
+        (
+            r["measure"],
+            _number(r["value_low"]),
+            _number(r["value_high"]),
+            r["unit"],
+            r["value_text"],
+            r["kind"],
+            r["source"],
+            r["source_url"],
+            _blank_to_none(r["note"]),
+        )
+        for r in _csv_rows(seeds_dir / "published_benchmarks.csv")
+    ]
+
+
+def is_community_district(code: int) -> bool:
+    borough, number = divmod(code, 100)
+    return borough in DISTRICTS_PER_BOROUGH and 1 <= number <= DISTRICTS_PER_BOROUGH[borough]
+
+
+def district_name(code: int, neighborhoods: str | None = None) -> str:
+    borough, number = divmod(code, 100)
+    base = f"{BOROUGHS[borough]} Community District {number}"
+    return f"{neighborhoods} ({base})" if neighborhoods else base
+
+
+def districts_rows(boundary_codes: list[int], seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    """(community_district, borough, name, fast_track, target_total_2030, target_affordable_2030)."""
+    fast_track = {
+        int(r["community_district"]): r["neighborhoods"]
+        for r in _csv_rows(seeds_dir / "fast_track_districts.csv")
+    }
+    codes = sorted({code for code in boundary_codes if is_community_district(code)})
+    expected = sum(DISTRICTS_PER_BOROUGH.values())
+    if len(codes) != expected:
+        raise ValueError(
+            f"expected {expected} community districts in the boundaries, found {len(codes)}"
+        )
+    missing = set(fast_track) - set(codes)
+    if missing:
+        raise ValueError(f"Fast Track districts not in the boundaries: {sorted(missing)}")
+    return [
+        (
+            code,
+            code // 100,
+            district_name(code, fast_track.get(code)),
+            code in fast_track,
+            None,
+            None,
+        )
+        for code in codes
+    ]
+
+
+def boundary_codes(conn: psycopg.Connection) -> list[int]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "select (payload->>'boro_cd')::numeric::int from raw.records "
+            "where dataset_key = 'community_districts'"
+        )
+        return [row[0] for row in cur.fetchall()]
+
+
+TABLES = {
+    "counting_rules": (
+        "core.counting_rules",
+        "rule_id, program, channel, counts, counts_when, confidence, basis, sources, last_checked",
+    ),
+    "targets": ("core.targets", "metric, fiscal_year, value, kind, note, source_url"),
+    "official_indicators": (
+        "core.official_indicators",
+        "fiscal_year, indicator, value, unit, report, source_url, note",
+    ),
+    "published_benchmarks": (
+        "core.published_benchmarks",
+        "measure, value_low, value_high, unit, value_text, kind, source, source_url, note",
+    ),
+    "districts": (
+        "core.districts",
+        "community_district, borough, name, fast_track, target_total_2030, target_affordable_2030",
+    ),
+}
+
+
+def _replace_table(conn: psycopg.Connection, seed: str, rows: list[tuple]) -> int:
+    table, columns = TABLES[seed]
+    placeholders = ", ".join(["%s"] * len(columns.split(",")))
+    with conn.cursor() as cur:
+        cur.execute(
+            "insert into raw.dataset_runs (dataset_key, mode) values (%s, 'seed') returning run_id",
+            (f"seed:{seed}",),
+        )
+        run_id = cur.fetchone()[0]
+        cur.execute(f"delete from {table}")
+        cur.executemany(f"insert into {table} ({columns}) values ({placeholders})", rows)
+        cur.execute(
+            "update raw.dataset_runs set status = 'success', finished_at = now(), "
+            "rows_fetched = %s, rows_inserted = %s, rows_total = %s where run_id = %s",
+            (len(rows), len(rows), len(rows), run_id),
+        )
+    return len(rows)
+
+
+def load_seeds(conn: psycopg.Connection, seeds_dir: Path = SEEDS_DIR) -> dict[str, int]:
+    """Rebuild every seed table. Districts need the community district boundaries in raw."""
+    counts = {
+        "counting_rules": _replace_table(conn, "counting_rules", counting_rules_rows(seeds_dir)),
+        "targets": _replace_table(conn, "targets", targets_rows(seeds_dir)),
+        "official_indicators": _replace_table(
+            conn, "official_indicators", official_indicators_rows(seeds_dir)
+        ),
+        "published_benchmarks": _replace_table(
+            conn, "published_benchmarks", published_benchmarks_rows(seeds_dir)
+        ),
+        "districts": _replace_table(
+            conn, "districts", districts_rows(boundary_codes(conn), seeds_dir)
+        ),
+    }
+    conn.commit()
+    return counts
+
+
+def _round_coordinates(value, digits: int):
+    if isinstance(value, list):
+        return [_round_coordinates(item, digits) for item in value]
+    return round(value, digits) if isinstance(value, float) else value
+
+
+def write_district_geojson(conn: psycopg.Connection, path: Path, digits: int = 5) -> int:
+    """Write the 59 community district shapes as a static file for the web app."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "select d.community_district, d.name, d.fast_track, r.payload->'the_geom' "
+            "from core.districts d join raw.records r on r.dataset_key = 'community_districts' "
+            "and (r.payload->>'boro_cd')::numeric::int = d.community_district "
+            "order by d.community_district"
+        )
+        features = [
+            {
+                "type": "Feature",
+                "properties": {"community_district": code, "name": name, "fast_track": fast},
+                "geometry": {
+                    "type": geometry["type"],
+                    "coordinates": _round_coordinates(geometry["coordinates"], digits),
+                },
+            }
+            for code, name, fast, geometry in cur.fetchall()
+        ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
+    )
+    return len(features)

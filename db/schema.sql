@@ -234,6 +234,44 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: dataset_runs; Type: TABLE; Schema: raw; Owner: -
+--
+
+CREATE TABLE raw.dataset_runs (
+    run_id bigint NOT NULL,
+    dataset_key text NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    finished_at timestamp with time zone,
+    status text DEFAULT 'running'::text NOT NULL,
+    mode text NOT NULL,
+    updated_since timestamp with time zone,
+    rows_fetched integer,
+    rows_inserted integer,
+    rows_changed integer,
+    rows_total integer,
+    rows_missing integer,
+    source_updated_at timestamp with time zone,
+    error text,
+    CONSTRAINT dataset_runs_mode_check CHECK ((mode = ANY (ARRAY['full'::text, 'incremental'::text, 'seed'::text]))),
+    CONSTRAINT dataset_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'failed'::text])))
+);
+
+
+--
+-- Name: dataset_runs_run_id_seq; Type: SEQUENCE; Schema: raw; Owner: -
+--
+
+ALTER TABLE raw.dataset_runs ALTER COLUMN run_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME raw.dataset_runs_run_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: record_history; Type: TABLE; Schema: raw; Owner: -
 --
 
@@ -255,7 +293,8 @@ CREATE TABLE raw.records (
     payload jsonb NOT NULL,
     payload_hash text NOT NULL,
     first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    last_seen_at timestamp with time zone DEFAULT now() NOT NULL
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    missing_since timestamp with time zone
 );
 
 
@@ -308,11 +347,26 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: dataset_runs dataset_runs_pkey; Type: CONSTRAINT; Schema: raw; Owner: -
+--
+
+ALTER TABLE ONLY raw.dataset_runs
+    ADD CONSTRAINT dataset_runs_pkey PRIMARY KEY (run_id);
+
+
+--
 -- Name: records records_pkey; Type: CONSTRAINT; Schema: raw; Owner: -
 --
 
 ALTER TABLE ONLY raw.records
     ADD CONSTRAINT records_pkey PRIMARY KEY (dataset_key, record_key);
+
+
+--
+-- Name: dataset_runs_key_idx; Type: INDEX; Schema: raw; Owner: -
+--
+
+CREATE INDEX dataset_runs_key_idx ON raw.dataset_runs USING btree (dataset_key, status, started_at DESC);
 
 
 --
@@ -374,4 +428,5 @@ ALTER TABLE ONLY core.stage_spans
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('0001');
+    ('0001'),
+    ('0002');

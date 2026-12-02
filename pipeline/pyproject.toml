@@ -31,3 +31,5 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+# Line length is the formatter's job; long SQL and message strings are left whole.
+ignore = ["E501"]

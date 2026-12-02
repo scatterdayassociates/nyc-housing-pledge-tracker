@@ -1,10 +1,12 @@
 # Sources for the Housing Pledge Tracker.
 #
-# identifier: the Open Data identifier, checked against public catalog pages on 2026-11-17.
-#   null means it still has to be found through catalog search (BUILD_PLAN.md section 5).
+# identifier: the Open Data identifier. Every identifier and column below was confirmed against
+#   the portal's metadata with the app token on 2026-12-02 (milestone 1).
 # catalog_title: the exact title on the portal, kept literal so search finds it.
 # name: the same title with every abbreviation spelled out, for anything people read.
-# filter: field names and values are best guesses until confirmed from each dataset's metadata.
+# filter: a SoQL where-clause applied at the source. Confirmed against the data on 2026-12-02.
+# select: the columns kept (the loader adds :id and :updated_at). Omitted means every column.
+#   The loader fails if a listed column is missing from the dataset's metadata.
 # load: full (reload everything each run) or incremental (rows changed since the last success).
 # track_changes: true keeps past versions in raw.record_history so we can date status changes.
 
@@ -13,7 +15,7 @@ catalog_search: https://api.us.socrata.com/api/catalog/v1?domains=data.cityofnew
 
 datasets:
   - key: hpd_production_buildings
-    identifier: hg8x-zxpr
+    identifier: hg8x-zxpr  # confirmed 2026-12-02
     catalog_title: "Affordable Housing Production by Building"
     name: "Affordable Housing Production by Building"
     publisher: "Department of Housing Preservation and Development"
@@ -23,7 +25,7 @@ datasets:
     track_changes: false
 
   - key: hpd_production_projects
-    identifier: hq68-rnsi
+    identifier: hq68-rnsi  # confirmed 2026-12-02
     catalog_title: "Affordable Housing Production by Project"
     name: "Affordable Housing Production by Project"
     publisher: "Department of Housing Preservation and Development"
@@ -33,7 +35,7 @@ datasets:
     track_changes: false
 
   - key: landuse_projects
-    identifier: hgx4-8ukb
+    identifier: hgx4-8ukb  # confirmed 2026-12-02
     catalog_title: "Zoning Application Portal (ZAP) - Project Data"
     name: "Zoning Application Portal, project data"
     publisher: "Department of City Planning"
@@ -43,7 +45,7 @@ datasets:
     track_changes: true
 
   - key: landuse_lots
-    identifier: null
+    identifier: 2iga-a6mk  # confirmed 2026-12-02
     catalog_title: "Zoning Application Portal (ZAP) - BBL"
     name: "Zoning Application Portal, tax lots"
     publisher: "Department of City Planning"
@@ -53,7 +55,7 @@ datasets:
     track_changes: false
 
   - key: review_projects
-    identifier: did2-qzw3
+    identifier: gezn-7mgk  # confirmed 2026-12-02
     catalog_title: "CEQR Projects"
     name: "City Environmental Quality Review projects"
     publisher: "Mayor's Office of Environmental Coordination"
@@ -61,9 +63,10 @@ datasets:
     load: full
     link_keys: [ceqr]
     track_changes: false
+    note: "Corrected 2026-12-02: did2-qzw3 is the locations dataset."
 
   - key: review_milestones
-    identifier: 8fj8-3sgg
+    identifier: 8fj8-3sgg  # confirmed 2026-12-02
     catalog_title: "CEQR Project Milestones"
     name: "City Environmental Quality Review project milestones"
     publisher: "Mayor's Office of Environmental Coordination"
@@ -73,7 +76,7 @@ datasets:
     track_changes: false
 
   - key: review_locations
-    identifier: null
+    identifier: did2-qzw3  # confirmed 2026-12-02
     catalog_title: "CEQR Project Locations"
     name: "City Environmental Quality Review project locations"
     publisher: "Mayor's Office of Environmental Coordination"
@@ -83,71 +86,56 @@ datasets:
     track_changes: false
 
   - key: dob_now_filings
-    identifier: w9ak-ipjd
+    identifier: w9ak-ipjd  # confirmed 2026-12-02
     catalog_title: "DOB NOW: Build – Job Application Filings"
     name: "Department of Buildings NOW: Build, job application filings"
     publisher: "Department of Buildings"
     role: "New building job filings and approval dates in the current filing system."
     load: incremental
-    filter: "job_type = 'New Building'"
+    filter: "job_type in ('New Building', 'ALT-CO - New Building with Existing Elements to Remain')"
+    select: [job_filing_number, filing_status, job_type, house_no, street_name, borough, block, lot, bin, building_type, existing_dwelling_units, proposed_dwelling_units, proposed_no_of_stories, filing_date, current_status_date, approved_date, first_permit_date, signoff_date, owner_type, owner_s_business_name, job_description]
     link_keys: [bin, bbl, job_filing_number]
     track_changes: false
 
   - key: dob_legacy_filings
-    identifier: ic3t-wcy2
+    identifier: ic3t-wcy2  # confirmed 2026-12-02
     catalog_title: "DOB Job Application Filings"
     name: "Department of Buildings job application filings (older system)"
     publisher: "Department of Buildings"
     role: "New building job filings from the older filing system."
     load: incremental
-    filter: "job_type = 'NB'"
+    filter: "job_type = 'NB' and doc__ = '01'"
+    select: [job__, doc__, borough, house__, street_name, block, lot, bin__, bbl, job_type, job_status, job_status_descrp, latest_action_date, building_type, pre__filing_date, approved, fully_permitted, signoff_date, existing_dwelling_units, proposed_dwelling_units, owner_type, non_profit, owner_s_business_name, job_description]
     link_keys: [bin, bbl, job_number]
     track_changes: false
-
-  - key: dob_now_permits
-    identifier: rbx6-tga4
-    catalog_title: "DOB NOW: Build – Approved Permits"
-    name: "Department of Buildings NOW: Build, approved permits"
-    publisher: "Department of Buildings"
-    role: "Permit issue dates. Pull only job filing numbers already linked to a project."
-    load: incremental
-    filter: "linked job filing numbers only"
-    link_keys: [job_filing_number, bin]
-    track_changes: false
-
-  - key: dob_legacy_permits
-    identifier: ipu4-2q9a
-    catalog_title: "DOB Permit Issuance"
-    name: "Department of Buildings permit issuance (older system)"
-    publisher: "Department of Buildings"
-    role: "Permit issue dates from the older system. Pull only linked job numbers."
-    load: incremental
-    filter: "linked job numbers only"
-    link_keys: [job_number, bin]
-    track_changes: false
+    note: "Dates are text (MM/DD/YYYY), so they cannot be filtered at the source. One row per job (document 01)."
 
   - key: dob_now_certificates
-    identifier: pkdm-hqz6
+    identifier: pkdm-hqz6  # confirmed 2026-12-02
     catalog_title: "DOB NOW: Certificate of Occupancy"
     name: "Department of Buildings NOW, certificates of occupancy"
     publisher: "Department of Buildings"
     role: "Temporary and final certificates of occupancy issued since March 2021."
     load: incremental
+    filter: "upper(job_type) like '%NEW BUILDING%'"
     link_keys: [bin, job_filing_name]
     track_changes: false
+    note: "job_filing_name is the dataset's real column name for the job filing number."
 
   - key: dob_legacy_certificates
-    identifier: null
+    identifier: bs8b-p36w  # confirmed 2026-12-02
     catalog_title: "DOB Certificate Of Occupancy"
     name: "Department of Buildings certificates of occupancy (older system)"
     publisher: "Department of Buildings"
     role: "Certificates issued before March 2021."
     load: full
+    filter: "job_type = 'NB'"
+    select: [job_number, job_type, c_o_issue_date, bin_number, bin, borough, house_number, street_name, block, lot, bbl, pr_dwelling_unit, ex_dwelling_unit, application_status_raw, filing_status_raw, issue_type]
     link_keys: [bin, job_number]
     track_changes: false
 
   - key: lotteries
-    identifier: vy5i-a666
+    identifier: vy5i-a666  # confirmed 2026-12-02
     catalog_title: "Advertised Lotteries on Housing Connect By Lottery"
     name: "Housing Connect advertised lotteries, by lottery"
     publisher: "Department of Housing Preservation and Development"
@@ -155,9 +143,10 @@ datasets:
     load: full
     link_keys: [lottery_id]
     track_changes: true
+    note: "Status includes 'All Units Filled' but no date for it, so status changes are dated from nightly snapshots."
 
   - key: lottery_buildings
-    identifier: nibs-na6y
+    identifier: nibs-na6y  # confirmed 2026-12-02
     catalog_title: "Advertised Lotteries on Housing Connect By Building"
     name: "Housing Connect advertised lotteries, by building"
     publisher: "Department of Housing Preservation and Development"
@@ -165,19 +154,23 @@ datasets:
     load: full
     link_keys: [lottery_id, bbl, address]
     track_changes: false
+    note: "hpd_building_id links directly to the housing agency's building id."
 
   - key: housing_database
-    identifier: null
+    identifier: br6q-ssj3  # confirmed 2026-12-02
     catalog_title: "Housing Database Project Level Files"
     name: "Housing Database, project level"
     publisher: "Department of City Planning"
     role: "Every approved new building, alteration and demolition since 2010. Private pipeline and completions. Released twice a year; can also be downloaded from https://www.nyc.gov/site/planning/data-maps/open-data/dwn-housing-database.page"
     load: full
+    filter: "job_type = 'New Building'"
+    select: [job_number, job_type, residflag, job_status, compltyear, permityear, classainit, classaprop, classanet, units_co, boro, bin, bbl, addressnum, addressst, job_desc, datefiled, datepermit, datelstupd, datecomplt, ownership, commntydst, councildst, latitude, longitude, version, hpdaffrdbl, hpd_id, hpd_jobrel]
     link_keys: [job_number, bin, bbl]
     track_changes: false
+    note: "On the Open Data portal, so no file download is needed. hpd_id links jobs to housing agency projects. datepermit replaces the older permit dataset."
 
   - key: tax_break_421a_letters
-    identifier: null
+    identifier: pq4c-wbq4  # confirmed 2026-12-02
     catalog_title: "421-a(16) Affordable New York Housing Program Completion Extension - Letters of Intent"
     name: "421-a(16) Affordable New York Housing Program completion extension, letters of intent"
     publisher: "Department of Housing Preservation and Development"
@@ -185,26 +178,45 @@ datasets:
     load: full
     link_keys: [bbl, address]
     track_changes: true
+    note: "Last updated October 2024; treat as stale."
 
   - key: condo_units
-    identifier: null
+    identifier: eguu-7ie3  # confirmed 2026-12-02
     catalog_title: "Digital Tax Map: Condominium Units"
     name: "Department of Finance digital tax map, condominium units"
     publisher: "Department of Finance"
-    role: "Maps condominium billing lots (7501 to 7599) to base lots. Confirm the right dataset during search."
+    role: "Maps condominium unit lots to base lots."
     load: full
+    select: [unit_bbl, condo_base_bbl]
     link_keys: [condo_billing_bbl, unit_bbl]
+    track_changes: false
+    note: "Maps condominium unit lots to base lots."
+
+  - key: condo_billing
+    identifier: p8u6-a6it  # confirmed 2026-12-02
+    catalog_title: "Digital Tax Map: Condominiums"
+    name: "Department of Finance digital tax map, condominiums"
+    publisher: "Department of Finance"
+    role: "Maps condominium billing lots (7501 to 7599) to base lots."
+    load: full
+    select: [condo_base_bbl, condo_billing_bbl, condo_name]
+    link_keys: [condo_billing_bbl, condo_base_bbl]
     track_changes: false
 
   - key: community_districts
-    identifier: null
+    identifier: 5crt-au7u  # confirmed 2026-12-02
     catalog_title: "Community Districts"
     name: "Community district boundaries"
     publisher: "Department of City Planning"
     role: "Shapes for the Neighborhoods map. Download once and store in web/public as a static file."
     load: full
+    select: [boro_cd, the_geom]
     link_keys: [boro_cd]
     track_changes: false
+    note: "71 shapes including parks and airports; the 59 community districts are kept."
+
+# Dropped 2026-12-02 (DECISIONS.md): dob_now_permits (rbx6-tga4) and dob_legacy_permits (ipu4-2q9a).
+# First permit dates come from dob_now_filings.first_permit_date and housing_database.datepermit.
 
 # Sources entered by hand (no open dataset). Re-check each when a new report comes out.
 manual_sources:

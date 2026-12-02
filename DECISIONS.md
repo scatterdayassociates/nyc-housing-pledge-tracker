@@ -5,7 +5,7 @@ Decisions made before build kickoff on December 2, 2026. Where this file and `BU
 ## Project
 
 - **Repository:** public on GitHub.
-- **Launch target:** December 15, 2026 (corrected from 2027 on December 2, 2026). Scope must be cut to fit; see the scope decision below once made.
+- **Launch target:** December 15, 2026 (corrected from 2027 on December 2, 2026).
 - **Link reviewer:** David reviews every queued link.
 
 ## Stack additions (approved)
@@ -39,3 +39,27 @@ Decisions made before build kickoff on December 2, 2026. Where this file and `BU
 8. **Expected to date:** uses the production dataset's own last-updated date, not today's date, and the tile says so.
 9. **Reforms:** `seeds/reforms.yaml` lists the five reform targets from `seeds/published_benchmarks.csv`, each with its start date and source.
 10. **Numbers entered by hand:** Claude Code drafts seed files from the cited documents for capital funding by fiscal year, the real estate board's quarterly filing counts and the 2030 district targets in the Fair Housing Growth Strategy. David checks them. If capital by fiscal year isn't published cleanly, drop the funding switch from the forecast.
+
+## Scope for the December 15, 2026 launch (decided December 2, 2026)
+
+All four cuts in section 13 of `BUILD_PLAN.md` apply to the launch version:
+
+1. The Neighborhoods map becomes a sortable table. Fast Track districts are marked in the table.
+2. The Fuel screen becomes a small table.
+3. The forecast runs the `as_is` scenario only. The reform scorecard still shows each reform's target and status.
+4. The required-share forecast shows history only.
+
+Never cut: definitions, a source and as-of date on every number, the reconcile step.
+
+Schedule: Milestone 1 December 2–3; Milestone 2 December 4–7 with link review December 6–8; Milestones 3 and 4 December 8–9; Milestone 5 December 10; Milestones 6 and 7 December 10–12; Milestone 8 December 12; Milestone 9 December 13–14; launch December 15.
+
+## Sources (decided December 2, 2026, milestone 1)
+
+- Every identifier in `seeds/datasets.yaml` was confirmed against the portal's metadata. `review_projects` is `gezn-7mgk`; `did2-qzw3` is the locations dataset.
+- Dropped `dob_now_permits` and `dob_legacy_permits`. First permit dates come from `dob_now_filings.first_permit_date` and `housing_database.datepermit`.
+- Added `condo_billing` (`p8u6-a6it`) to map condominium billing lots to base lots; `condo_units` maps unit lots.
+- The Housing Database is on the Open Data portal, so no file-download loader is needed.
+- `job_filing_name` is the real column name in `dob_now_certificates`; the earlier typo fix is withdrawn.
+- Large datasets keep only the columns listed under `select`, to fit within database storage limits.
+- The housing agency's production data runs through June 30, 2026 (dataset updated September 30, 2026). How the launch headline presents this is decided in milestone 4.
+- Unchanged rows in `raw.records` are never rewritten, so storage stays flat across nightly runs (measured 550 megabytes after repeated full loads; Neon's free plan allows 1 gigabyte per project). `last_seen_at` is the last time a row arrived new or changed. A full load sets `missing_since` on rows the source no longer has; a row is current when `missing_since` is null.
