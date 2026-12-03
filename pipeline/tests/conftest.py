@@ -53,6 +53,10 @@ def conn(database_url):
     with psycopg.connect(database_url) as connection:
         with connection.cursor() as cur:
             cur.execute("truncate raw.records, raw.record_history, raw.dataset_runs")
+            cur.execute(
+                "truncate core.link_reviews, core.stage_spans, core.milestones, "
+                "core.project_links, core.buildings, core.projects, core.lot_map"
+            )
         connection.commit()
         yield connection
         connection.rollback()

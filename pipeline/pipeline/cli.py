@@ -6,13 +6,14 @@ import sys
 STEPS = {
     "ingest": "Pull every dataset into raw.records and load seed files into core.",
     "geo": "Write the community district boundaries to web/public for the web app.",
-    "link": "Match source records into projects.",
+    "link": "Match source records into projects, grade them and write the linking report.",
+    "review": "Write queued links to a spreadsheet, or apply the decisions made in one.",
     "stages": "Derive milestones and stage spans.",
     "reconcile": "Compare started totals with the Mayor's Management Report (runs on core).",
     "marts": "Refresh the materialized views the web app reads.",
     "forecast": "Run the forecast simulations.",
 }
-NOT_BUILT = {"link", "stages", "reconcile", "marts", "forecast"}
+NOT_BUILT = {"stages", "reconcile", "marts", "forecast"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,6 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
             group.add_argument("--dataset", action="append", metavar="KEY", help="One dataset key.")
             group.add_argument("--seeds", action="store_true", help="Only the seed files.")
             p.add_argument("--full", action="store_true", help="Ignore incremental settings.")
+        if name == "review":
+            p.add_argument("--apply", metavar="FILE", help="A filled-in review spreadsheet.")
+            p.add_argument("--reviewer", default="David", help="Who made the decisions.")
     return parser
 
 
@@ -88,12 +92,63 @@ def run_geo() -> int:
     return 0
 
 
+REPORTS_DIR = "pipeline/reports"
+
+
+def run_link() -> int:
+    from datetime import date
+
+    from pipeline.db import connect
+    from pipeline.linking import link, report
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    with connect(settings.database_url) as conn:
+        result = link.run(conn)
+    summary = report.summary(result)
+    text = report.markdown(summary, date.today())
+    path = settings.repo_root / REPORTS_DIR / "linking.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(text)
+    print(f"wrote {path.relative_to(settings.repo_root)}")
+    return 0
+
+
+def run_review(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from pipeline.db import connect
+    from pipeline.linking import review
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    with connect(settings.database_url) as conn:
+        if args.apply:
+            try:
+                decisions = review.read_decisions(Path(args.apply))
+                saved = review.apply_decisions(conn, decisions, args.reviewer)
+            except review.ReviewFileError as exc:
+                print(f"review not applied: {exc}", file=sys.stderr)
+                return 2
+            print(f"saved {saved} decisions; run `pipeline link` to apply them")
+            return 0
+        path = settings.repo_root / REPORTS_DIR / "review_queue.csv"
+        count = review.export_queue(conn, path)
+    print(f"wrote {count} queued links to {path.relative_to(settings.repo_root)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.step == "ingest":
         return run_ingest(args)
     if args.step == "geo":
         return run_geo()
+    if args.step == "link":
+        return run_link()
+    if args.step == "review":
+        return run_review(args)
     print(f"pipeline {args.step}: not built yet")
     return 0
 

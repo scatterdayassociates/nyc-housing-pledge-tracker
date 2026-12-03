@@ -58,6 +58,7 @@ docker compose up -d db
 dbmate up
 uv run --project pipeline pipeline ingest --all
 uv run --project pipeline pipeline link
+uv run --project pipeline pipeline review            # queue to a spreadsheet; --apply <file> saves decisions
 uv run --project pipeline pipeline stages
 uv run --project pipeline pipeline marts
 uv run --project pipeline pipeline forecast

@@ -51,7 +51,17 @@ CREATE TABLE core.buildings (
     bbl text,
     base_bbl text,
     address text,
-    counted_homes integer
+    counted_homes integer,
+    start_date date,
+    completion_date date,
+    is_new_construction boolean DEFAULT false NOT NULL,
+    is_confidential boolean DEFAULT false NOT NULL,
+    house_number text,
+    street_name text,
+    address_key text,
+    quality_grade character(1),
+    grade_reason text,
+    CONSTRAINT buildings_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar])))
 );
 
 
@@ -106,6 +116,17 @@ CREATE TABLE core.link_reviews (
 
 
 --
+-- Name: lot_map; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.lot_map (
+    bbl text NOT NULL,
+    base_bbl text NOT NULL,
+    source text NOT NULL
+);
+
+
+--
 -- Name: milestones; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -146,6 +167,10 @@ CREATE TABLE core.project_links (
     method text NOT NULL,
     score numeric NOT NULL,
     status text NOT NULL,
+    building_id text,
+    matched_on text,
+    source_date date,
+    superseded_by_review boolean DEFAULT false NOT NULL,
     CONSTRAINT project_links_status_check CHECK ((status = ANY (ARRAY['auto'::text, 'queued'::text, 'accepted'::text, 'rejected'::text])))
 );
 
@@ -173,9 +198,18 @@ CREATE TABLE core.projects (
     homes_51_80_ami integer,
     homes_81_120_ami integer,
     homes_121_165_ami integer,
+    source text DEFAULT 'hpd'::text NOT NULL,
+    is_candidate boolean DEFAULT false NOT NULL,
+    program_group text,
+    planned_tax_benefit text,
+    start_date date,
+    completion_date date,
+    homes_are_estimated boolean DEFAULT false NOT NULL,
+    grade_reason text,
     CONSTRAINT projects_channel_check CHECK ((channel = ANY (ARRAY['city_financed'::text, 'required_share'::text, 'unknown'::text]))),
     CONSTRAINT projects_path_check CHECK ((path = ANY (ARRAY['rezoning'::text, 'as_of_right'::text, 'unknown'::text]))),
-    CONSTRAINT projects_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar])))
+    CONSTRAINT projects_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar]))),
+    CONSTRAINT projects_source_check CHECK ((source = ANY (ARRAY['hpd'::text, 'candidate'::text])))
 );
 
 
@@ -323,6 +357,14 @@ ALTER TABLE ONLY core.districts
 
 
 --
+-- Name: lot_map lot_map_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.lot_map
+    ADD CONSTRAINT lot_map_pkey PRIMARY KEY (bbl);
+
+
+--
 -- Name: project_links project_links_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -360,6 +402,27 @@ ALTER TABLE ONLY raw.dataset_runs
 
 ALTER TABLE ONLY raw.records
     ADD CONSTRAINT records_pkey PRIMARY KEY (dataset_key, record_key);
+
+
+--
+-- Name: link_reviews_link; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX link_reviews_link ON core.link_reviews USING btree (dataset_key, record_key, project_id, decided_at DESC);
+
+
+--
+-- Name: project_links_building; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX project_links_building ON core.project_links USING btree (building_id);
+
+
+--
+-- Name: project_links_record; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX project_links_record ON core.project_links USING btree (dataset_key, record_key);
 
 
 --
@@ -429,4 +492,5 @@ ALTER TABLE ONLY core.stage_spans
 
 INSERT INTO public.schema_migrations (version) VALUES
     ('0001'),
-    ('0002');
+    ('0002'),
+    ('0003');

@@ -1,0 +1,197 @@
+# Ten real projects with the links and grades they should get, checked by hand on
+# December 3, 2026 against the source rows in raw_records.json (copied from New York City
+# Open Data by extract.py). Each comment says what the project tests and what was checked.
+#
+# links: every link except certificates, with its rule (method) and status before review.
+# certificates: the number of certificate-of-occupancy records linked (renewals included).
+# not_linked: near misses that must stay unlinked.
+# after_review: decisions applied in a second run, and what must change.
+
+projects:
+  # City-financed, on the rezoning path. The 2016 rezoning of 1932 Bryant Avenue names the
+  # building and its review number (16DCP155X), so both link automatically. The Lambert
+  # Houses master plan touches the same lot without a name match, so it is queued; Second
+  # Farms is part of that redevelopment, and the reviewer accepts it. The older filing system
+  # lists job 220152750 twice; only the first row is linked.
+  - project_id: hpd-61799
+    channel: city_financed
+    rule_id: city_financed_new
+    path: rezoning
+    quality_grade: A
+    certificates: 10
+    links:
+      - [dob_legacy_filings, row-3vqy_shc6-cjee, nb_job_by_bin, auto]
+      - [housing_database, row-wjam-qwvn_87iq, housing_database_id, auto]
+      - [landuse_projects, row-tu3f-sdby-e4em, landuse_lot, queued]
+      - [landuse_projects, row-v2pk.ujme_aquz, landuse_lot, auto]
+      - [review_projects, row-zus7~d5x8~v4ft, review_number, auto]
+    not_linked:
+      - [dob_legacy_filings, row-4wzy.cxuj_diu3]
+
+  # Required share (421-a) on a condominium billing lot (7502 maps to base lot 23). A 2014
+  # zoning text change names the building, so the path is rezoning. Two new building jobs on
+  # the same building number, filed 2007 and refiled 2013, are both inside the window. The
+  # Housing Database lists the 2013 job as "Multiple" projects, so it links by building
+  # number. A 2004 rezoning on the lot is queued and the reviewer rejects it. Two reviews named
+  # "605 West 42nd Street" (one by the Board of Standards and Appeals) match by tax lot and
+  # name, so they score 0.9 and are automatic.
+  - project_id: hpd-49709
+    channel: required_share
+    rule_id: tax_incentive_421a_485x
+    path: rezoning
+    quality_grade: A
+    certificates: 30
+    links:
+      - [dob_legacy_filings, row-iisx-4xva.ydxp, nb_job_by_bin, auto]
+      - [dob_legacy_filings, row-qi22~q8nf~rxqd, nb_job_by_bin, auto]
+      - [housing_database, row-dwwh.tbn6~bu5v, nb_job_by_bin, auto]
+      - [housing_database, row-rxbu~e8un.wykb, nb_job_by_bin, auto]
+      - [landuse_projects, row-82ja~wn6t-357p, landuse_lot, queued]
+      - [landuse_projects, row-uyvt-7i7h-v4xf, landuse_lot, auto]
+      - [review_projects, row-2zi2_jf2c_77j2, review_lot, auto]
+      - [review_projects, row-k3yq~vygc-uvdi, review_number, auto]
+      - [review_projects, row-zqvj~4kw8~nrmi, review_lot, auto]
+    not_linked:
+      - [dob_legacy_filings, row-yz65.j549~93dy]
+
+  # Required share on condominium billing lot 7504. The newer system has 21 documents for job
+  # Q00488928; only the initial filing (-I1) represents the job. The lottery names the same
+  # housing agency building id and tax lot, so it scores 1.0 and is automatic.
+  - project_id: hpd-75440
+    channel: required_share
+    rule_id: tax_incentive_421a_485x
+    path: as_of_right
+    quality_grade: A
+    certificates: 6
+    links:
+      - [dob_now_filings, row-qy2d~sss5.gjay, nb_job_by_bin, auto]
+      - [housing_database, row-k5tm-t82b-jypb, housing_database_id, auto]
+      - [lottery_buildings, row-cnnk_k9ur~deuv, lottery, auto]
+      - [review_projects, row-r32z_j5dr-y8vb, review_lot, queued]
+    not_linked:
+      - [dob_now_filings, row-kpks.vgfy.uv7s]
+
+  # No usable building number or tax lot in the production data. The Housing Database names
+  # the building directly; the older filing and the certificates follow its job number.
+  - project_id: hpd-74229
+    channel: required_share
+    rule_id: tax_incentive_421a_485x
+    path: as_of_right
+    quality_grade: A
+    certificates: 6
+    links:
+      - [dob_legacy_filings, row-3mfd_i8ud-tnhk, job_number, auto]
+      - [housing_database, row-4r3d-3ugt~j3kf, housing_database_id, auto]
+
+  # Three buildings on three lots. 1187 Fulton Street has no usable building number in the
+  # production data; its job is found through the Housing Database and job number. The lottery lists 652 DeKalb
+  # Avenue for the building at 648, matched on the tax lot.
+  - project_id: hpd-64728
+    channel: city_financed
+    rule_id: city_financed_new
+    path: as_of_right
+    quality_grade: A
+    certificates: 14
+    links:
+      - [dob_legacy_filings, row-5gzv-9mri.z9jx, nb_job_by_bin, auto]
+      - [dob_legacy_filings, row-6wa9.kjdt-qnts, job_number, auto]
+      - [dob_legacy_filings, row-nq4m-6vpm_kfxj, nb_job_by_bin, auto]
+      - [housing_database, row-apcm-xhzm~hdpd, housing_database_id, auto]
+      - [housing_database, row-mtp4_yveu-9nta, housing_database_id, auto]
+      - [housing_database, row-xm8t.g6kj~vu7n, housing_database_id, auto]
+      - [landuse_projects, row-6aj2.7h52~e4im, landuse_lot, auto]
+      - [lottery_buildings, row-fmai-nqs9-gp2b, lottery, auto]
+      - [lottery_buildings, row-krvn~a8wy.8mb8, lottery, auto]
+      - [lottery_buildings, row-s5v4.6awk_i84b, lottery, auto]
+      - [review_projects, row-9m94~w9pc~tn7y, review_number, auto]
+    not_linked:
+      - [dob_legacy_filings, row-iiaf.mc85-kvhw]
+
+  # Older filing system only (started 2017), on condominium billing lot 7501. The 2016
+  # "147th Street Rezoning" on its lot is queued. Once the reviewer accepts it, the path
+  # becomes rezoning and its review (16DCP154X) links by number at 1.0, replacing the queued
+  # tax-lot match.
+  - project_id: hpd-60810
+    channel: city_financed
+    rule_id: city_financed_new
+    path: as_of_right
+    quality_grade: A
+    certificates: 14
+    links:
+      - [dob_legacy_filings, row-fr7a-9psx_gqs8, nb_job_by_bin, auto]
+      - [housing_database, row-44we-x355-j3b8, housing_database_id, auto]
+      - [landuse_projects, row-zjpe_eifg-t4sk, landuse_lot, queued]
+      - [review_projects, row-u34n_eag5.drtg, review_lot, queued]
+    not_linked:
+      - [dob_legacy_filings, row-n92y~hvij.bysv]
+      - [dob_legacy_filings, row-wjrp_je9t.w89c]
+
+  # Newer filing system only, started June 2026 and not finished, so no certificate is
+  # expected and the grade stays A. The housing agency's review "103-107 West Tremont Avenue"
+  # matches by tax lot and address, so it scores 0.9.
+  - project_id: hpd-71536
+    channel: city_financed
+    rule_id: city_financed_new
+    path: as_of_right
+    quality_grade: A
+    certificates: 0
+    links:
+      - [dob_now_filings, row-zjnr~3xub-bq55, nb_job_by_bin, auto]
+      - [housing_database, row-dqch~vd8k-58rz, housing_database_id, auto]
+      - [review_projects, row-s6wa_qzf9~impw, review_lot, auto]
+    not_linked:
+      - [dob_now_filings, row-8cke~5d97_eh5j]
+
+  # Lottery listed at 1169 River Avenue for the building at 1159, matched through the
+  # condominium base lot.
+  - project_id: hpd-67130
+    channel: city_financed
+    rule_id: city_financed_new
+    path: as_of_right
+    quality_grade: A
+    certificates: 11
+    links:
+      - [dob_legacy_filings, row-yri2~5egs-waky, nb_job_by_bin, auto]
+      - [housing_database, row-429k-x6nz~qhwf, housing_database_id, auto]
+      - [lottery_buildings, row-xmcm_an9c_9h7m, lottery, auto]
+
+  # Grade C: finished in March 2021, but no new building job or certificate exists for its
+  # building number or tax lot in any source. Two lotteries link by tax lot.
+  - project_id: hpd-70522
+    channel: required_share
+    rule_id: tax_incentive_421a_485x
+    path: as_of_right
+    quality_grade: C
+    certificates: 0
+    links:
+      - [lottery_buildings, row-7xwe-z8u9.nzts, lottery, auto]
+      - [lottery_buildings, row-9fc8-zenq.tfhr, lottery, auto]
+
+  # Required share, as of right, newest start (May 2026). The lottery has no tax lot and
+  # matches on the normalized address ("2757 Fulton St").
+  - project_id: hpd-81860
+    channel: required_share
+    rule_id: tax_incentive_421a_485x
+    path: as_of_right
+    quality_grade: A
+    certificates: 2
+    links:
+      - [dob_now_filings, row-4yev.5p8z_i6tc, nb_job_by_bin, auto]
+      - [housing_database, row-n4hf_qety_kj2u, housing_database_id, auto]
+      - [lottery_buildings, row-qbta_tmcf~65nu, lottery, auto]
+    not_linked:
+      - [dob_now_filings, row-2af2-nkq6.didy]
+
+after_review:
+  decisions:
+    - [hpd-61799, landuse_projects, row-tu3f-sdby-e4em, accept]
+    - [hpd-49709, landuse_projects, row-82ja~wn6t-357p, reject]
+    - [hpd-60810, landuse_projects, row-zjpe_eifg-t4sk, accept]
+  expect:
+    links:
+      - [hpd-61799, landuse_projects, row-tu3f-sdby-e4em, landuse_lot, accepted]
+      - [hpd-49709, landuse_projects, row-82ja~wn6t-357p, landuse_lot, rejected]
+      - [hpd-60810, landuse_projects, row-zjpe_eifg-t4sk, landuse_lot, accepted]
+      - [hpd-60810, review_projects, row-u34n_eag5.drtg, review_number, auto]
+    paths:
+      hpd-60810: rezoning
