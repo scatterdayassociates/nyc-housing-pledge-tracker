@@ -78,3 +78,53 @@ Schedule: Milestone 1 December 2–3; Milestone 2 December 4–7 with link revie
 - **Candidate projects** (data item 1) come only from records with no live link (automatic, accepted or queued) and not on the tax lot of any housing agency building, preservation included. They must have a date on or after January 1, 2014, and withdrawn or terminated records are skipped. Names and descriptions naming preservation programs mark them as not new construction.
 - **Grade C buildings** are mostly required-share buildings with no new building job and no certificate, likely built under alteration permits, which ingestion leaves out (fix C). They count in totals and are left out of benchmarks.
 - **Review until the admin page exists:** `pipeline review` writes `pipeline/reports/review_queue.csv` (not committed). David fills in the `decision` column, and `pipeline review --apply <file>` saves the decisions to `core.link_reviews`. The next `pipeline link` applies them, and they override automatic statuses on every run after.
+
+## Link review criteria (decided by David, December 8, 2026)
+
+Applied to the 494 links queued by milestone 2. They stand for every later review, including on the admin review page.
+
+- **Test:** accept a land use application or environmental review when its description explicitly says housing is being built, or when the designation it seeks is for housing. Otherwise reject.
+  - **Housing explicitly mentioned:** housing, affordable housing, dwelling units, residential units or buildings, apartments, senior or supportive housing, inclusionary housing, or a count of homes, including the sources' shorthand ("HSG", "RESD'L", "DU").
+  - **Designation for housing:** a rezoning to a residential district (R1 through R10, including mixed manufacturing-residential districts), Urban Development Action Area designation, disposition of residential city property, a Mitchell-Lama plan, a Large Scale Residential Development, or the inclusionary housing flag.
+- **Doesn't count:**
+  - "Housing" inside an agency or company name, such as the Department of Housing Preservation and Development as applicant, or a housing development fund company applying for a plaza change.
+  - A residential district named only as the existing zoning.
+  - "Residential" mentioned as context for something else, such as a ferry, a water facility, a shelter contract or a food store.
+- **Preservation of existing homes** (tax exemptions, moderate rehabilitation, debt extensions on other buildings sharing a lot with a new project): reject. Accepting would start a new building's timeline at an unrelated filing.
+- **Procedural actions** (chair certifications, waterfront access certifications, transit easements, floor area transfers, minor modifications) that don't mention housing: reject, even when they belong to the same development.
+- **How the 494 were decided:**
+  - David decided 11 by hand as the guide.
+  - Claude applied the rule to the rest; it agreed with all 11 of David's.
+  - David then decided 29 more on Claude's recommendation: the 7 preservation rows as rejects, and as accepts the projects' own approvals whose text says only "mixed-use", plus 2 environmental reviews whose land use application was accepted.
+- **Audit trail:**
+  - `core.link_reviews` records each decision's reviewer: "David" (40 decisions) or "Claude, applying David's rule (December 8, 2026)" (476).
+  - `pipeline/reports/review_queue_scored.csv` gives the reason for every row. It isn't committed.
+  - The latest decision for a link always wins, so any row can be changed by applying a corrected file.
+- **Result:** the queue went from 494 to 0, and new construction projects on the rezoning path went from 92 to 196.
+
+## Stages and benchmarks (decided December 8, 2026, milestone 3)
+
+- **Milestones come from accepted links only** (decision E). The exceptions are `started` and the completion half of `finished`, which come from the production data.
+  - **Finished** is the earlier of the first certificate of occupancy (temporary or final) and the building completion date.
+  - **Approved** is the land use approval date, or the completion date of a completed application, because approval dates are rarely published.
+  - **Land use filing** is only the filing date itself; it is published for few applications, so pre-certification usually starts at the environmental review.
+- **The built job.** When a building has several new building jobs (265 buildings, 7 percent), permitting and construction use the job that produced the building:
+  1. the job named on its first certificate of occupancy;
+  2. otherwise, the latest job filed by the time it finished, not withdrawn, preferring one with a permit.
+  
+  The first public record still counts every accepted link's date, so an earlier job that stalled remains the start of the real clock.
+- **Spans** are written for new construction only, at building level for permitting, construction, lease-up and the clocks, and at project level for the land use stages and pre-development.
+  - **Open span:** begun and not ended. When a later milestone shows the project moved on, the missing end is a gap in the record, and no span is written.
+  - **Dates out of order:** a span that ends before it begins is counted in the report, not written.
+  - **No earlier record:** an as-of-right pre-development span whose first record is the start itself is skipped.
+- **Official clock: city-financed only** (decision D). 740 required-share buildings have a start date (the notice of intent to market) after they finished.
+- **Project type** in `mart.stage_benchmarks` means channel. The view counts closed spans of new construction graded A or B, using the building's own grade for building stages, and leaves out candidates and down payment assistance.
+- **Occupied** is finished plus 210 days, labeled estimated (decision 4). That makes lease-up and "first public record to occupied" not yet comparable with published figures.
+- **Large gap:** our median falls outside the published range by more than a quarter of the nearest bound, with at least 20 closed spans. Each large gap is explained in `docs/method-notes.md`, under a heading naming the measure's key.
+  - Results on December 8, 2026:
+    - official clock 2.5 years against 2.4 (close)
+    - real clock 4.8 years against 9.7 (explained)
+    - pre-certification 231 days against about 730 (explained)
+    - pre-development 1.7 years against 5 to 7 (explained)
+    - formal land use review, permitting, and construction after permits: close
+  - A missing explanation prints a warning but doesn't stop the run; reconcile is the gate.

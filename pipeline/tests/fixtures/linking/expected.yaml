@@ -195,3 +195,224 @@ after_review:
       - [hpd-60810, review_projects, row-u34n_eag5.drtg, review_number, auto]
     paths:
       hpd-60810: rezoning
+
+# Milestones and stage spans for the same ten projects before review, checked by hand on
+# December 8, 2026: every date was traced to its source row in raw_records.json (job filing
+# and permit dates, certificate issue dates and types, production start and completion dates,
+# lottery start dates, review milestones and land use dates). Run with as_of 2026-12-08.
+# hpd-49709 has two new building jobs: the 2007 job stalled and the 2013 refiling was built
+# and signed off, so permitting and construction use the 2013 job while the first public
+# record stays at the 2007 filing.
+#
+# milestones: [building (null at project level), milestone, date, source dataset, estimated]
+# spans: [building (null at project level), stage, days or open, estimated]
+stages:
+  hpd-61799:
+    milestones:
+      - [hpd-61799-975338, nb_filed, 2017-06-02, dob_legacy_filings, false]
+      - [hpd-61799-975338, started, 2018-06-27, hpd_production_buildings, false]
+      - [hpd-61799-975338, first_permit, 2018-06-28, housing_database, false]
+      - [hpd-61799-975338, finished, 2020-12-29, dob_legacy_certificates, false]
+      - [hpd-61799-975338, occupied, 2021-07-27, null, true]
+      - [hpd-61799-975338, final_certificate, 2022-12-12, dob_legacy_certificates, false]
+      - [null, first_public_trace, 2016-04-29, review_projects, false]
+      - [null, review_filed, 2016-04-29, review_projects, false]
+      - [null, landuse_certified, 2016-06-06, landuse_projects, false]
+      - [null, landuse_approved, 2016-12-05, landuse_projects, false]
+    spans:
+      - [hpd-61799-975338, construction, 916, false]
+      - [null, land_use_review, 182, false]
+      - [hpd-61799-975338, lease_up, 210, true]
+      - [hpd-61799-975338, official_clock, 916, false]
+      - [hpd-61799-975338, permitting, 391, false]
+      - [null, precertification, 38, false]
+      - [null, predevelopment, 569, false]
+      - [hpd-61799-975338, real_clock, 1705, false]
+      - [hpd-61799-975338, real_clock_to_occupied, 1915, true]
+  hpd-49709:
+    milestones:
+      - [hpd-49709-946595, nb_filed, 2013-04-04, dob_legacy_filings, false]
+      - [hpd-49709-946595, started, 2014-07-31, hpd_production_buildings, false]
+      - [hpd-49709-946595, first_permit, 2014-09-30, housing_database, false]
+      - [hpd-49709-946595, finished, 2015-11-30, dob_legacy_certificates, false]
+      - [hpd-49709-946595, occupied, 2016-06-27, null, true]
+      - [hpd-49709-946595, final_certificate, 2021-10-04, dob_legacy_certificates, false]
+      - [null, first_public_trace, 2007-08-14, dob_legacy_filings, false]
+      - [null, review_filed, 2012-03-13, review_projects, false]
+      - [null, landuse_certified, 2014-07-07, landuse_projects, false]
+      - [null, landuse_approved, 2014-12-01, landuse_projects, false]
+    spans:
+      - [hpd-49709-946595, construction, 426, false]
+      - [null, land_use_review, 147, false]
+      - [hpd-49709-946595, lease_up, 210, true]
+      - [hpd-49709-946595, permitting, 544, false]
+      - [null, precertification, 846, false]
+      - [hpd-49709-946595, real_clock, 3030, false]
+      - [hpd-49709-946595, real_clock_to_occupied, 3240, true]
+  hpd-75440:
+    milestones:
+      - [hpd-75440-1012779, nb_filed, 2021-04-22, dob_now_filings, false]
+      - [hpd-75440-1012779, first_permit, 2022-05-27, dob_now_filings, false]
+      - [hpd-75440-1012779, started, 2024-02-06, hpd_production_buildings, false]
+      - [hpd-75440-1012779, lottery_opened, 2024-03-28, lottery_buildings, false]
+      - [hpd-75440-1012779, finished, 2024-04-24, dob_now_certificates, false]
+      - [hpd-75440-1012779, occupied, 2024-11-20, null, true]
+      - [hpd-75440-1012779, final_certificate, 2025-07-21, dob_now_certificates, false]
+      - [null, first_public_trace, 2021-04-22, dob_now_filings, false]
+    spans:
+      - [hpd-75440-1012779, construction, 698, false]
+      - [hpd-75440-1012779, lease_up, 210, true]
+      - [hpd-75440-1012779, permitting, 400, false]
+      - [hpd-75440-1012779, real_clock, 1098, false]
+      - [hpd-75440-1012779, real_clock_to_occupied, 1308, true]
+  hpd-74229:
+    milestones:
+      - [hpd-74229-335461, nb_filed, 2019-11-08, dob_legacy_filings, false]
+      - [hpd-74229-335461, first_permit, 2022-05-05, housing_database, false]
+      - [hpd-74229-335461, started, 2023-06-15, hpd_production_buildings, false]
+      - [hpd-74229-335461, finished, 2023-09-22, dob_now_certificates, false]
+      - [hpd-74229-335461, occupied, 2024-04-19, null, true]
+      - [hpd-74229-335461, final_certificate, 2024-08-07, dob_legacy_certificates, false]
+      - [null, first_public_trace, 2019-11-08, dob_legacy_filings, false]
+    spans:
+      - [hpd-74229-335461, construction, 505, false]
+      - [hpd-74229-335461, lease_up, 210, true]
+      - [hpd-74229-335461, permitting, 909, false]
+      - [hpd-74229-335461, real_clock, 1414, false]
+      - [hpd-74229-335461, real_clock_to_occupied, 1624, true]
+  hpd-64728:
+    milestones:
+      - [hpd-64728-976969, nb_filed, 2020-05-01, dob_legacy_filings, false]
+      - [hpd-64728-976969, started, 2023-06-22, hpd_production_buildings, false]
+      - [hpd-64728-976969, first_permit, 2023-08-31, dob_legacy_filings, false]
+      - [hpd-64728-976969, lottery_opened, 2025-04-07, lottery_buildings, false]
+      - [hpd-64728-976969, finished, 2026-07-21, dob_now_certificates, false]
+      - [hpd-64728-976969, occupied, 2027-02-16, null, true]
+      - [hpd-64728-976970, nb_filed, 2020-04-29, dob_legacy_filings, false]
+      - [hpd-64728-976970, started, 2023-06-22, hpd_production_buildings, false]
+      - [hpd-64728-976970, first_permit, 2023-08-14, housing_database, false]
+      - [hpd-64728-976970, lottery_opened, 2025-04-07, lottery_buildings, false]
+      - [hpd-64728-976970, finished, 2025-12-10, dob_now_certificates, false]
+      - [hpd-64728-976970, occupied, 2026-07-08, null, true]
+      - [hpd-64728-976970, final_certificate, 2026-10-13, dob_legacy_certificates, false]
+      - [hpd-64728-999658, nb_filed, 2020-05-01, dob_legacy_filings, false]
+      - [hpd-64728-999658, started, 2023-06-22, hpd_production_buildings, false]
+      - [hpd-64728-999658, first_permit, 2023-09-12, dob_legacy_filings, false]
+      - [hpd-64728-999658, lottery_opened, 2025-04-07, lottery_buildings, false]
+      - [hpd-64728-999658, finished, 2025-12-23, dob_now_certificates, false]
+      - [hpd-64728-999658, occupied, 2026-07-21, null, true]
+      - [hpd-64728-999658, final_certificate, 2026-09-23, dob_legacy_certificates, false]
+      - [null, first_public_trace, 2018-10-05, review_projects, false]
+      - [null, review_filed, 2018-10-05, review_projects, false]
+      - [null, landuse_certified, 2019-12-16, landuse_projects, false]
+      - [null, landuse_approved, 2020-12-23, landuse_projects, false]
+    spans:
+      - [hpd-64728-976969, construction, 1125, false]
+      - [hpd-64728-976970, construction, 902, false]
+      - [hpd-64728-999658, construction, 915, false]
+      - [hpd-64728-976969, lease_up, open, true]
+      - [hpd-64728-976970, lease_up, 210, true]
+      - [hpd-64728-999658, lease_up, 210, true]
+      - [hpd-64728-976969, official_clock, 1125, false]
+      - [hpd-64728-976970, official_clock, 902, false]
+      - [hpd-64728-999658, official_clock, 915, false]
+      - [hpd-64728-976969, permitting, 1217, false]
+      - [hpd-64728-976970, permitting, 1202, false]
+      - [hpd-64728-999658, permitting, 1229, false]
+      - [null, predevelopment, 1721, false]
+      - [hpd-64728-976969, real_clock, 2846, false]
+      - [hpd-64728-976970, real_clock, 2623, false]
+      - [hpd-64728-999658, real_clock, 2636, false]
+      - [hpd-64728-976969, real_clock_to_occupied, open, true]
+      - [hpd-64728-976970, real_clock_to_occupied, 2833, true]
+      - [hpd-64728-999658, real_clock_to_occupied, 2846, true]
+  hpd-60810:
+    milestones:
+      - [hpd-60810-972899, nb_filed, 2016-08-16, dob_legacy_filings, false]
+      - [hpd-60810-972899, started, 2017-04-05, hpd_production_buildings, false]
+      - [hpd-60810-972899, first_permit, 2017-04-25, housing_database, false]
+      - [hpd-60810-972899, finished, 2019-03-07, dob_legacy_certificates, false]
+      - [hpd-60810-972899, occupied, 2019-10-03, null, true]
+      - [null, first_public_trace, 2016-08-16, dob_legacy_filings, false]
+    spans:
+      - [hpd-60810-972899, construction, 701, false]
+      - [hpd-60810-972899, lease_up, 210, true]
+      - [hpd-60810-972899, official_clock, 701, false]
+      - [hpd-60810-972899, permitting, 252, false]
+      - [null, predevelopment, 232, false]
+      - [hpd-60810-972899, real_clock, 933, false]
+      - [hpd-60810-972899, real_clock_to_occupied, 1143, true]
+  hpd-71536:
+    milestones:
+      - [hpd-71536-1016628, nb_filed, 2022-11-04, dob_now_filings, false]
+      - [hpd-71536-1016628, started, 2026-06-26, hpd_production_buildings, false]
+      - [null, first_public_trace, 2022-11-04, dob_now_filings, false]
+      - [null, review_filed, 2025-05-22, review_projects, false]
+    spans:
+      - [hpd-71536-1016628, construction, open, false]
+      - [hpd-71536-1016628, official_clock, open, false]
+      - [hpd-71536-1016628, permitting, open, false]
+      - [null, predevelopment, 1330, false]
+      - [hpd-71536-1016628, real_clock, open, false]
+      - [hpd-71536-1016628, real_clock_to_occupied, open, false]
+  hpd-67130:
+    milestones:
+      - [hpd-67130-988878, nb_filed, 2019-02-19, dob_legacy_filings, false]
+      - [hpd-67130-988878, started, 2019-12-18, hpd_production_buildings, false]
+      - [hpd-67130-988878, first_permit, 2020-08-12, housing_database, false]
+      - [hpd-67130-988878, lottery_opened, 2023-03-21, lottery_buildings, false]
+      - [hpd-67130-988878, finished, 2023-09-08, dob_now_certificates, false]
+      - [hpd-67130-988878, occupied, 2024-04-05, null, true]
+      - [null, first_public_trace, 2019-02-19, dob_legacy_filings, false]
+    spans:
+      - [hpd-67130-988878, construction, 1360, false]
+      - [hpd-67130-988878, lease_up, 210, true]
+      - [hpd-67130-988878, official_clock, 1360, false]
+      - [hpd-67130-988878, permitting, 540, false]
+      - [null, predevelopment, 302, false]
+      - [hpd-67130-988878, real_clock, 1662, false]
+      - [hpd-67130-988878, real_clock_to_occupied, 1872, true]
+  hpd-70522:
+    milestones:
+      - [hpd-70522-996440, lottery_opened, 2020-12-04, lottery_buildings, false]
+      - [hpd-70522-996440, started, 2020-12-04, hpd_production_buildings, false]
+      - [hpd-70522-996440, finished, 2021-03-05, hpd_production_buildings, false]
+      - [hpd-70522-996440, occupied, 2021-10-01, null, true]
+      - [null, first_public_trace, 2020-12-04, hpd_production_buildings, false]
+    spans:
+      - [hpd-70522-996440, lease_up, 210, true]
+      - [hpd-70522-996440, real_clock, 91, false]
+      - [hpd-70522-996440, real_clock_to_occupied, 301, true]
+  hpd-81860:
+    milestones:
+      - [hpd-81860-1021929, nb_filed, 2023-08-01, dob_now_filings, false]
+      - [hpd-81860-1021929, first_permit, 2024-12-13, dob_now_filings, false]
+      - [hpd-81860-1021929, started, 2026-05-28, hpd_production_buildings, false]
+      - [hpd-81860-1021929, finished, 2026-05-29, dob_now_certificates, false]
+      - [hpd-81860-1021929, lottery_opened, 2026-07-29, lottery_buildings, false]
+      - [hpd-81860-1021929, occupied, 2026-12-25, null, true]
+      - [null, first_public_trace, 2023-08-01, dob_now_filings, false]
+    spans:
+      - [hpd-81860-1021929, construction, 532, false]
+      - [hpd-81860-1021929, lease_up, open, true]
+      - [hpd-81860-1021929, permitting, 500, false]
+      - [hpd-81860-1021929, real_clock, 1032, false]
+      - [hpd-81860-1021929, real_clock_to_occupied, open, true]
+
+# After the reviewer decisions above: project-level milestones that change.
+# hpd-61799: the accepted Lambert Houses master plan was certified April 25, 2016, before the
+# 1932 Bryant Avenue application (June 6), so it sets the land use dates and the first public
+# record; both were approved December 5, 2016. The review's first milestone (April 29) now
+# falls after certification, so pre-certification has no span. hpd-60810: the accepted
+# land use application puts the project on the rezoning path and adds its land use stages.
+stages_after_review:
+  hpd-61799:
+    first_public_trace: 2016-04-25
+    landuse_certified: 2016-04-25
+    landuse_approved: 2016-12-05
+    spans: {land_use_review: 224, predevelopment: 569}
+  hpd-60810:
+    first_public_trace: 2016-04-29
+    landuse_certified: 2016-05-09
+    landuse_approved: 2016-10-27
+    spans: {precertification: 10, land_use_review: 171, predevelopment: 160}

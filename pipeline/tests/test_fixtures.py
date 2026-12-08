@@ -4,18 +4,21 @@ See fixtures/linking/expected.yaml for what each project tests and how it was ch
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 import yaml
 
 from pipeline.linking import link, review
+from pipeline.model import run as stages
 from pipeline.sources import seeds
 from pipeline.sources.socrata import payload_hash
 
 FIXTURES = Path(__file__).parent / "fixtures" / "linking"
 EXPECTED = yaml.safe_load((FIXTURES / "expected.yaml").read_text())
 PROJECTS = {p["project_id"]: p for p in EXPECTED["projects"]}
+AS_OF = date(2026, 12, 8)
 
 
 def _load(conn):
@@ -35,6 +38,7 @@ def _load(conn):
             ],
         )
     seeds._replace_table(conn, "counting_rules", seeds.counting_rules_rows())
+    seeds._replace_table(conn, "published_benchmarks", seeds.published_benchmarks_rows())
     conn.commit()
 
 
@@ -74,6 +78,71 @@ def test_fixture_projects_link_as_checked_by_hand(linked):
             assert (dataset_key, record_key) not in links, (project_id, record_key)
 
 
+def _milestones(conn, project_id):
+    return {
+        tuple(row)
+        for row in conn.execute(
+            "select building_id, milestone, occurred_on, dataset_key, is_estimated "
+            "from core.milestones where project_id = %s",
+            (project_id,),
+        ).fetchall()
+    }
+
+
+def _spans(conn, project_id):
+    return {
+        (b, stage, "open" if is_open else days, estimated)
+        for b, stage, days, is_open, estimated in conn.execute(
+            "select building_id, stage, days, is_open, is_estimated from core.stage_spans "
+            "where project_id = %s",
+            (project_id,),
+        ).fetchall()
+    }
+
+
+def test_fixture_milestones_and_spans_as_checked_by_hand(linked):
+    conn = linked
+    result = stages.run(conn, notes="", as_of=AS_OF)
+    for project_id, expected in EXPECTED["stages"].items():
+        assert _milestones(conn, project_id) == {tuple(m) for m in expected["milestones"]}, (
+            project_id
+        )
+        assert _spans(conn, project_id) == {tuple(s) for s in expected["spans"]}, project_id
+    # Every comparison is computed against the seeded published figures.
+    assert {c.comparison.measure for c in result.comparisons} >= {
+        "official_clock_median", "real_clock_median",
+    }  # fmt: skip
+    # A second run gives the same tables.
+    before = (
+        conn.execute("select * from core.milestones order by 1, 2, 3, 4").fetchall(),
+        conn.execute("select * from core.stage_spans order by 1, 2, 3, 4").fetchall(),
+    )
+    stages.run(conn, notes="", as_of=AS_OF)
+    assert before == (
+        conn.execute("select * from core.milestones order by 1, 2, 3, 4").fetchall(),
+        conn.execute("select * from core.stage_spans order by 1, 2, 3, 4").fetchall(),
+    )
+
+
+def test_benchmark_view_leaves_out_grade_c_buildings(linked):
+    conn = linked
+    stages.run(conn, notes="", as_of=AS_OF)
+    # hpd-70522 is grade C (no new building job): its closed real clock is not in the view.
+    counted = conn.execute(
+        "select closed_spans from mart.stage_benchmarks "
+        "where stage = 'real_clock' and path = 'all' and project_type = 'all'"
+    ).fetchone()[0]
+    eligible = conn.execute(
+        "select count(*) from core.stage_spans s join core.buildings b using (building_id) "
+        "where s.stage = 'real_clock' and not s.is_open and b.quality_grade in ('A', 'B')"
+    ).fetchone()[0]
+    assert counted == eligible
+    assert conn.execute(
+        "select count(*) from core.stage_spans where project_id = 'hpd-70522' "
+        "and stage = 'real_clock' and not is_open"
+    ).fetchone()[0] == 1  # fmt: skip
+
+
 def test_reviewer_decisions_override_on_rerun(linked):
     conn = linked
     decisions = [
@@ -93,6 +162,26 @@ def test_reviewer_decisions_override_on_rerun(linked):
     assert _links(conn, "hpd-75440")[("review_projects", "row-r32z_j5dr-y8vb")] == (
         "review_lot", "queued",
     )  # fmt: skip
+    # Reviewer decisions carry through to milestones and stage spans.
+    stages.run(conn, notes="", as_of=AS_OF)
+    for project_id, want in EXPECTED["stages_after_review"].items():
+        got = dict(
+            conn.execute(
+                "select milestone, occurred_on from core.milestones "
+                "where project_id = %s and building_id is null",
+                (project_id,),
+            ).fetchall()
+        )
+        for milestone in ("first_public_trace", "landuse_certified", "landuse_approved"):
+            assert got[milestone] == want[milestone], (project_id, milestone)
+        spans = dict(
+            conn.execute(
+                "select stage, days from core.stage_spans "
+                "where project_id = %s and building_id is null",
+                (project_id,),
+            ).fetchall()
+        )
+        assert spans == want["spans"], project_id
     # A third run with the same decisions gives the same answer.
     before = conn.execute("select * from core.project_links order by 1, 2, 3").fetchall()
     link.run(conn)

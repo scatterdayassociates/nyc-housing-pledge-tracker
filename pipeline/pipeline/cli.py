@@ -13,7 +13,7 @@ STEPS = {
     "marts": "Refresh the materialized views the web app reads.",
     "forecast": "Run the forecast simulations.",
 }
-NOT_BUILT = {"stages", "reconcile", "marts", "forecast"}
+NOT_BUILT = {"reconcile", "marts", "forecast"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -115,6 +115,33 @@ def run_link() -> int:
     return 0
 
 
+METHOD_NOTES = "docs/method-notes.md"
+
+
+def run_stages() -> int:
+    from datetime import date
+
+    from pipeline.db import connect
+    from pipeline.model import benchmarks, report, run
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    notes = benchmarks.read_notes(settings.repo_root / METHOD_NOTES)
+    with connect(settings.database_url) as conn:
+        result = run.run(conn, notes)
+    text = report.markdown(result, date.today())
+    path = settings.repo_root / REPORTS_DIR / "stages.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(text)
+    print(f"wrote {path.relative_to(settings.repo_root)}")
+    missing = [c.comparison.measure for c in result.comparisons if c.needs_explanation]
+    if missing:
+        # A warning, not a failure: benchmarks inform the method page; reconcile is the gate.
+        print(f"warning: large gaps without a method note: {', '.join(missing)}", file=sys.stderr)
+    return 0
+
+
 def run_review(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -149,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_link()
     if args.step == "review":
         return run_review(args)
+    if args.step == "stages":
+        return run_stages()
     print(f"pipeline {args.step}: not built yet")
     return 0
 

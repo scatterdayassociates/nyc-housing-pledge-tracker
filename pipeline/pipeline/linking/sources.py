@@ -208,7 +208,8 @@ def landuse_table(raw: pd.DataFrame) -> pd.DataFrame:
             "borough": df.borough,
             "community_district": df.community_district,
             "status": df.project_status.fillna(""),
-            "filed": filed,
+            "filed": filed,  # for link windows: falls back to certification or notice
+            "app_filed": _dates(df.app_filed_date),  # the filing date itself, for milestones
             "certified": _dates(df.certified_referred),
             "approved": _dates(df.approval_date),
             "completed": _dates(df.completed_date),

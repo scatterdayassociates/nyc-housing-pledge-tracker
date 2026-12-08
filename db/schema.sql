@@ -137,7 +137,8 @@ CREATE TABLE core.milestones (
     occurred_on date NOT NULL,
     dataset_key text,
     record_key text,
-    is_estimated boolean DEFAULT false NOT NULL
+    is_estimated boolean DEFAULT false NOT NULL,
+    CONSTRAINT milestones_name CHECK ((milestone = ANY (ARRAY['first_public_trace'::text, 'review_filed'::text, 'landuse_filed'::text, 'landuse_certified'::text, 'landuse_approved'::text, 'started'::text, 'nb_filed'::text, 'first_permit'::text, 'finished'::text, 'final_certificate'::text, 'lottery_opened'::text, 'occupied'::text])))
 );
 
 
@@ -239,7 +240,11 @@ CREATE TABLE core.stage_spans (
     stage text NOT NULL,
     entered_on date NOT NULL,
     exited_on date,
-    is_open boolean NOT NULL
+    is_open boolean NOT NULL,
+    building_id text,
+    is_estimated boolean DEFAULT false NOT NULL,
+    days integer,
+    CONSTRAINT stage_spans_stage CHECK ((stage = ANY (ARRAY['precertification'::text, 'land_use_review'::text, 'predevelopment'::text, 'permitting'::text, 'construction'::text, 'lease_up'::text, 'official_clock'::text, 'real_clock'::text, 'real_clock_to_occupied'::text])))
 );
 
 
@@ -256,6 +261,50 @@ CREATE TABLE core.targets (
     source_url text,
     CONSTRAINT targets_kind_check CHECK ((kind = ANY (ARRAY['published'::text, 'interpolated'::text, 'derived'::text])))
 );
+
+
+--
+-- Name: stage_benchmarks; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.stage_benchmarks AS
+ WITH spans AS (
+         SELECT s.stage,
+            p.path,
+            p.channel AS project_type,
+            s.project_id,
+            s.building_id,
+            s.days,
+            s.is_open,
+            s.is_estimated
+           FROM ((core.stage_spans s
+             JOIN core.projects p USING (project_id))
+             LEFT JOIN core.buildings b ON ((b.building_id = s.building_id)))
+          WHERE (p.is_new_construction AND (NOT p.is_candidate) AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text) AND COALESCE(b.is_new_construction, true) AND (COALESCE(b.quality_grade, p.quality_grade) = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
+        )
+ SELECT stage,
+        CASE
+            WHEN (GROUPING(path) = 1) THEN 'all'::text
+            ELSE path
+        END AS path,
+        CASE
+            WHEN (GROUPING(project_type) = 1) THEN 'all'::text
+            ELSE project_type
+        END AS project_type,
+    count(*) FILTER (WHERE (NOT is_open)) AS closed_spans,
+    count(DISTINCT building_id) FILTER (WHERE (NOT is_open)) AS buildings,
+    count(DISTINCT project_id) FILTER (WHERE (NOT is_open)) AS projects,
+    percentile_cont((0.5)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS median_days,
+    percentile_cont((0.8)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS p80_days,
+    count(*) FILTER (WHERE is_open) AS open_spans,
+    avg(
+        CASE
+            WHEN is_estimated THEN 1.0
+            ELSE 0.0
+        END) FILTER (WHERE (NOT is_open)) AS estimated_share
+   FROM spans
+  GROUP BY GROUPING SETS ((stage, path, project_type), (stage, path), (stage, project_type), (stage))
+  WITH NO DATA;
 
 
 --
@@ -412,6 +461,20 @@ CREATE INDEX link_reviews_link ON core.link_reviews USING btree (dataset_key, re
 
 
 --
+-- Name: milestones_building; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX milestones_building ON core.milestones USING btree (building_id);
+
+
+--
+-- Name: milestones_project; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX milestones_project ON core.milestones USING btree (project_id);
+
+
+--
 -- Name: project_links_building; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -423,6 +486,27 @@ CREATE INDEX project_links_building ON core.project_links USING btree (building_
 --
 
 CREATE INDEX project_links_record ON core.project_links USING btree (dataset_key, record_key);
+
+
+--
+-- Name: stage_spans_project; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX stage_spans_project ON core.stage_spans USING btree (project_id);
+
+
+--
+-- Name: stage_spans_stage_idx; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX stage_spans_stage_idx ON core.stage_spans USING btree (stage);
+
+
+--
+-- Name: stage_benchmarks_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX stage_benchmarks_key ON mart.stage_benchmarks USING btree (stage, path, project_type);
 
 
 --
@@ -493,4 +577,5 @@ ALTER TABLE ONLY core.stage_spans
 INSERT INTO public.schema_migrations (version) VALUES
     ('0001'),
     ('0002'),
-    ('0003');
+    ('0003'),
+    ('0004');
