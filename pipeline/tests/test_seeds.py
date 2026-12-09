@@ -53,6 +53,7 @@ def test_seed_tables_match_files_exactly(conn):
         ("targets", seeds.targets_rows),
         ("official_indicators", seeds.official_indicators_rows),
         ("published_benchmarks", seeds.published_benchmarks_rows),
+        ("source_catalog", seeds.source_catalog_rows),
     ]:
         assert _normalize(_table(conn, name)) == _normalize(builder()), name
 
@@ -103,3 +104,60 @@ def test_district_geojson(conn, tmp_path):
 def test_district_codes():
     assert seeds.is_community_district(318) and seeds.is_community_district(503)
     assert not seeds.is_community_district(164) and not seeds.is_community_district(504)
+
+
+def test_source_catalog_names_every_dataset_document_and_seed(conn):
+    _insert_boundaries(conn)
+    seeds.load_seeds(conn)
+    rows = {r[0]: r for r in _table(conn, "source_catalog")}
+    datasets = yaml.safe_load((SEEDS_DIR / "datasets.yaml").read_text())
+    assert {d["key"] for d in datasets["datasets"]} <= set(rows)
+    assert {d["key"] for d in datasets["manual_sources"]} <= set(rows)
+    production = rows["hpd_production_buildings"]
+    assert production[1:4] == (
+        "dataset",
+        "Affordable Housing Production by Building",
+        "Department of Housing Preservation and Development",
+    )
+    assert production[5] == "https://data.cityofnewyork.us/d/hg8x-zxpr"
+    # A seed built from a cited document carries that document's name and link.
+    indicators = rows["seed:official_indicators"]
+    assert indicators[2].startswith("Mayor's Management Report")
+    assert indicators[5] == "https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf"
+
+
+def test_official_indicators_rank_the_newest_report_highest(conn):
+    _insert_boundaries(conn)
+    seeds.load_seeds(conn)
+    ranks = dict(
+        conn.execute("select distinct report, report_rank from core.official_indicators").fetchall()
+    )
+    assert ranks["Mayor's Management Report Fiscal Year 2026"] == 20261
+    assert all(rank == 0 for report, rank in ranks.items() if "Management Report" not in report)
+
+
+def test_reloading_seeds_keeps_the_counting_rules_projects_use(conn, tmp_path):
+    import shutil
+
+    import psycopg
+    import pytest
+
+    _insert_boundaries(conn)
+    seeds.load_seeds(conn)
+    conn.execute(
+        "insert into core.projects (project_id, channel, rule_id, path, is_new_construction) "
+        "values ('hpd-1', 'city_financed', 'city_financed_new', 'as_of_right', true)"
+    )
+    conn.commit()
+    seeds.load_seeds(conn)  # a nightly reload while projects exist
+    assert conn.execute("select count(*) from core.counting_rules").fetchone()[0] == 12
+
+    # A rule dropped from the file while a project still uses it fails the load.
+    copy = tmp_path / "seeds"
+    shutil.copytree(SEEDS_DIR, copy)
+    rules = yaml.safe_load((copy / "counting_rules.yaml").read_text())
+    rules["rules"] = [r for r in rules["rules"] if r["rule_id"] != "city_financed_new"]
+    (copy / "counting_rules.yaml").write_text(yaml.safe_dump(rules))
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        seeds.load_seeds(conn, copy)
+    conn.rollback()

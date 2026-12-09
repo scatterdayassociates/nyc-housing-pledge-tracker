@@ -60,9 +60,9 @@ uv run --project pipeline pipeline ingest --all
 uv run --project pipeline pipeline link
 uv run --project pipeline pipeline review            # queue to a spreadsheet; --apply <file> saves decisions
 uv run --project pipeline pipeline stages
-uv run --project pipeline pipeline marts
+uv run --project pipeline pipeline reconcile         # stops the run when totals miss the official ones
+uv run --project pipeline pipeline marts             # refuses unless the last reconcile passed
 uv run --project pipeline pipeline forecast
-uv run --project pipeline pipeline reconcile
 uv run --project pipeline pytest
 pnpm --dir web dev
 ```

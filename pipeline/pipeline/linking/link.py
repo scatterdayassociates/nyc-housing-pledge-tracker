@@ -163,6 +163,30 @@ def _clean(value):
     return value
 
 
+JOB_COLUMNS = [
+    "job_number", "dataset_key", "record_key", "filed_on", "first_permit_on", "is_withdrawn",
+    "proposed_homes",
+]  # fmt: skip
+
+
+# The first day of Fiscal Year 2014, the scoreboard's first year. Older jobs are never shown.
+JOBS_FROM = pd.Timestamp("2013-07-01")
+
+
+def new_building_jobs(jobs: pd.DataFrame) -> pd.DataFrame:
+    """New building job records citywide, filed or permitted since Fiscal Year 2014, for the
+    fuel view (one row per source record)."""
+    frame = jobs.rename(
+        columns={"filed": "filed_on", "permit": "first_permit_on", "withdrawn": "is_withdrawn"}
+    ).drop_duplicates(["dataset_key", "record_key"])
+    recent = (pd.to_datetime(frame.filed_on) >= JOBS_FROM) | (
+        pd.to_datetime(frame.first_permit_on) >= JOBS_FROM
+    )
+    # Keep every record of a recent job, so its earliest dates across sources stay exact.
+    keep = recent.groupby(frame.job_number).transform("any")
+    return frame[keep]
+
+
 def _copy(cur, table: str, frame: pd.DataFrame, columns: list[str]) -> None:
     with cur.copy(f"copy {table} ({', '.join(columns)}) from stdin") as copy:
         for row in frame[columns].itertuples(index=False, name=None):
@@ -172,9 +196,11 @@ def _copy(cur, table: str, frame: pd.DataFrame, columns: list[str]) -> None:
 def write(conn: psycopg.Connection, result: LinkResult) -> None:
     with conn.cursor() as cur:
         for table in ("core.stage_spans", "core.milestones", "core.project_links",
-                      "core.buildings", "core.projects", "core.lot_map"):  # fmt: skip
+                      "core.buildings", "core.projects", "core.lot_map",
+                      "core.new_building_jobs"):  # fmt: skip
             cur.execute(f"delete from {table}")
         _copy(cur, "core.lot_map", result.sources.lot_map, ["bbl", "base_bbl", "source"])
+        _copy(cur, "core.new_building_jobs", new_building_jobs(result.sources.jobs), JOB_COLUMNS)
         _copy(cur, "core.projects", result.projects, PROJECT_COLUMNS)
         _copy(cur, "core.buildings", result.buildings, BUILDING_COLUMNS)
         _copy(cur, "core.project_links", result.links, STORED_LINK_COLUMNS)

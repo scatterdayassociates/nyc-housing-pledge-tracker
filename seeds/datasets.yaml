@@ -220,28 +220,36 @@ datasets:
 
 # Sources entered by hand (no open dataset). Re-check each when a new report comes out.
 manual_sources:
-  - name: "Mayor's Management Report and Preliminary Mayor's Management Report"
+  - key: mayors_management_report
+    name: "Mayor's Management Report and Preliminary Mayor's Management Report"
     url: https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/hpd.pdf
     goes_to: seeds/official_indicators.csv
     cadence: "September (full) and February (preliminary)"
-  - name: "Block by Block indicator definitions"
+  - key: block_by_block_definitions
+    name: "Block by Block indicator definitions"
     url: https://www.nyc.gov/assets/operations/downloads/pdf/mmr2026/block_by_block_idf.pdf
     goes_to: "method page, counting rules"
-  - name: "Block by Block: The Housing Plan for a New Era"
+  - key: block_by_block
+    name: "Block by Block: The Housing Plan for a New Era"
     url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf
     goes_to: seeds/targets.yaml
-  - name: "Fair Housing Growth Strategy draft report"
+  - key: fair_housing_growth_strategy
+    name: "Fair Housing Growth Strategy draft report"
     url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
     goes_to: "core.districts targets, entered by hand"
-  - name: "Affordable Housing Fast Track districts announcement"
+  - key: fast_track_announcement
+    name: "Affordable Housing Fast Track districts announcement"
     url: https://nyc.gov/mayors-office/news/2026/10/mamdani-administration-puts-12-neighborhoods-on-fast-track-for-a
     goes_to: seeds/fast_track_districts.csv
-  - name: "Land Inventory Fast Track Tracker (public land pipeline story map)"
+  - key: land_inventory_fast_track
+    name: "Land Inventory Fast Track Tracker (public land pipeline story map)"
     url: https://storymaps.arcgis.com/stories/afce9e93d79847608fc846878e17db8e
     goes_to: "later version; enter sites by hand"
-  - name: "Capital commitment plan and City Council budget reports"
+  - key: capital_commitment_plan
+    name: "Capital commitment plan and City Council budget reports"
     url: https://council.nyc.gov/budget/wp-content/uploads/sites/54/2026/03/Department-of-Housing-Preservation-and-Development.pdf
     goes_to: "mart.fuel, entered by hand each budget cycle"
-  - name: "Real Estate Board of New York quarterly new building filings report"
+  - key: real_estate_board_filings
+    name: "Real Estate Board of New York quarterly new building filings report"
     url: https://www.rebny.com/press-release/q1-2026-report-shows-increase-in-proposed-construction-activity-as-multifamily-unit-production-exceed-historical-averages/
     goes_to: "mart.fuel, entered by hand each quarter"

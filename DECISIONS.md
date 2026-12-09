@@ -128,3 +128,26 @@ Applied to the 494 links queued by milestone 2. They stand for every later revie
     - pre-development 1.7 years against 5 to 7 (explained)
     - formal land use review, permitting, and construction after permits: close
   - A missing explanation prints a warning but doesn't stop the run; reconcile is the gate.
+
+## Scoreboard views and reconciliation (decided December 8 and 9, 2026, milestone 4)
+
+- **Headline as-of date (David's choice; amends decision 8).**
+  - "Expected to date" and the gap are measured at the last day the housing agency's production data covers: the end of the calendar quarter holding the latest project start date, no later than the dataset's update date (`core.production_data_through()`).
+  - The data published September 30, 2026 cover starts through June 30, 2026, the day before the pledge began. Until the data reach July 1, 2026, the headline's status is "awaiting data", and expected to date and the gap are left empty.
+  - The headline then shows Fiscal Year 2026 as the year-before baseline: 12,950 homes under the pledge's counting rules, or 13,121 in the city's own count, which adds 171 down payment assistance homes.
+- **Hand-entered seeds (David's choice).** Capital by fiscal year, the real estate board's filing counts and the 2030 district targets are drafted in milestone 7 with the Fuel and Neighborhoods screens. Their columns join `mart.fuel` and `mart.district_progress` then.
+- **Fiscal years in SQL.** `core.fiscal_year(date)` is the one SQL helper, with `core.fiscal_year_start` and `core.fiscal_year_end` for a year's first and last days. They are tested against the Python helper for every day from 2013 to 2037, and nothing else in SQL computes fiscal years.
+- **Preservation in the views.** Preservation projects have no rule in `core.projects`. The views label them `preservation`, the rule in `seeds/counting_rules.yaml` that counts "no", so each fiscal year in `mart.scoreboard_fy` adds up to the report's total and the separate 200,000 preservation goal gets a simple counter.
+- **Two kinds of "finished".**
+  - The pledge layers use our definition (the earlier of the first certificate and the agency's completion date) for homes started since July 1, 2026.
+  - The context line, all homes completed each year, uses the agency's completion date, which matches the Mayor's Management Report exactly for Fiscal Years 2023 to 2026, and within 55 homes for 2022.
+- **Newest report wins.** Each official figure is compared with the newest Mayor's Management Report that gives it, ranked by the fiscal year in the report's name, with the preliminary edition below the full one. Other documents rank below every edition. Older figures stay in `mart.reconciliation` as revisions for the method page and never gate a run.
+- **Rules behind every count.** Rows for one rule carry `rule_id` and `confidence`. Rows that add up several rules carry `rule_ids` and `lowest_confidence`, so the best-guess marker shows when any rule behind a number is below high confidence.
+- **Reconcile result on December 9, 2026.**
+  - Our started totals, new and preserved, equal the report's for every Fiscal Year from 2022 to 2026, and Fiscal Year 2026 new construction is exactly 13,121.
+  - The gate covers Fiscal Years 2024 to 2026, and the share with an unknown channel is 0 percent.
+  - The July 2024 announcement's 14,706 new construction starts for Fiscal Year 2024 is 1,071 below our 15,777, which is consistent with the later report's 60 percent share. It is shown as a revision.
+- **`pipeline marts` refuses to run** when there's no reconciliation on record or the last one stopped. `pipeline stages` still refreshes `mart.stage_benchmarks` for its own report, because it holds durations, not counts.
+- **Pipeline now** counts open stage spans on the refresh date. Certificates, land use and review records are current, but starts are known only through the production data's last day, so projects that started after it still count as in an earlier stage.
+- **Fuel** counts citywide residential new building jobs (proposed homes above zero, withdrawn jobs left out) filed or first permitted since Fiscal Year 2014. A job in several sources counts once, with its earliest dates and the Housing Database's proposed homes. The building department's filings are current; the Housing Database runs through June 2026.
+- **Seed reload fix.** Counting rules are updated in place rather than deleted and reinserted, so `pipeline ingest --all` can reload seeds while projects refer to the rules. Before this fix, every nightly run would have failed at the seed step.

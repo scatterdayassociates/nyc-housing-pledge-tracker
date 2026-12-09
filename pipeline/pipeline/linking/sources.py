@@ -78,6 +78,11 @@ def base_lot(series: pd.Series, lot_map: pd.DataFrame) -> pd.Series:
 # ---------------------------------------------------------------------------- jobs
 
 
+def _homes(series: pd.Series) -> pd.Series:
+    """Proposed homes as whole numbers; blanks and text such as "NONE" become missing."""
+    return pd.to_numeric(series, errors="coerce").round().astype("Int64")
+
+
 def jobs_from_now(raw: pd.DataFrame) -> pd.DataFrame:
     """One row per job from the newer system. The representative record is the initial
     filing (-I1) or, without one, the earliest document; dates are the earliest across documents."""
@@ -85,6 +90,7 @@ def jobs_from_now(raw: pd.DataFrame) -> pd.DataFrame:
     df["job_number"] = df.job_filing_number.map(keys.job_number)
     df["filed"] = _dates(df.filing_date)
     df["permit"] = _dates(df.first_permit_date)
+    df["homes"] = _homes(df.proposed_dwelling_units)
     df["is_initial"] = df.job_filing_number.fillna("").str.upper().str.endswith("-I1")
     df = df.dropna(subset=["job_number"])
     df = df.sort_values(["job_number", "is_initial", "filed"], ascending=[True, False, True])
@@ -102,6 +108,7 @@ def jobs_from_now(raw: pd.DataFrame) -> pd.DataFrame:
             "filed": dates.filed,
             "permit": dates.permit,
             "withdrawn": first.filing_status.fillna("").str.contains("Withdrawn"),
+            "proposed_homes": first.homes,
             "hpd_id": None,
             "address_key": [
                 keys.address_key(b, h, s)
@@ -127,6 +134,7 @@ def jobs_from_legacy(raw: pd.DataFrame) -> pd.DataFrame:
             "permit": _dates(df.fully_permitted),
             # The older system has no withdrawn status; the Housing Database marks those jobs.
             "withdrawn": df.job_status_descrp.fillna("").str.upper().str.contains("WITHDRAWN"),
+            "proposed_homes": _homes(df.proposed_dwelling_units),
             "hpd_id": None,
             "address_key": [
                 keys.address_key(b, h, s)
@@ -150,6 +158,7 @@ def jobs_from_housing_database(raw: pd.DataFrame) -> pd.DataFrame:
             "filed": _dates(df.datefiled),
             "permit": _dates(df.datepermit),
             "withdrawn": df.job_status.fillna("").str.contains("Withdrawn"),
+            "proposed_homes": _homes(df.classaprop),
             "hpd_id": hpd_id,
             "address_key": [
                 keys.address_key(b, h, s)
@@ -343,6 +352,7 @@ def load(conn: psycopg.Connection) -> Sources:
                         "street_name",
                         "filing_date",
                         "first_permit_date",
+                        "proposed_dwelling_units",
                     ],
                 )  # fmt: skip
             ),
@@ -362,6 +372,7 @@ def load(conn: psycopg.Connection) -> Sources:
                         "job_status_descrp",
                         "pre__filing_date",
                         "fully_permitted",
+                        "proposed_dwelling_units",
                     ],
                 )  # fmt: skip
             ),
@@ -380,6 +391,7 @@ def load(conn: psycopg.Connection) -> Sources:
                         "datefiled",
                         "datepermit",
                         "hpd_id",
+                        "classaprop",
                     ],
                 )  # fmt: skip
             ),

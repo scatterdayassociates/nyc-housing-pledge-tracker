@@ -36,6 +36,60 @@ CREATE SCHEMA mart;
 CREATE SCHEMA raw;
 
 
+--
+-- Name: confidence_rank(text); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.confidence_rank(confidence text) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select array_position(array['low', 'medium', 'medium_high', 'high'], confidence) $$;
+
+
+--
+-- Name: fiscal_year(date); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_year(d date) RETURNS smallint
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select (extract(year from d)::int + case when extract(month from d) >= 7 then 1 else 0 end)::smallint $$;
+
+
+--
+-- Name: fiscal_year_end(integer); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_year_end(fy integer) RETURNS date
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select make_date(fy, 6, 30) $$;
+
+
+--
+-- Name: fiscal_year_start(integer); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_year_start(fy integer) RETURNS date
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select make_date(fy - 1, 7, 1) $$;
+
+
+--
+-- Name: production_data_through(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.production_data_through() RETURNS date
+    LANGUAGE sql STABLE
+    AS $$
+  select least(
+    (date_trunc('quarter', max(p.start_date)::timestamp) + interval '3 months' - interval '1 day')::date,
+    (select (max(r.source_updated_at) at time zone 'America/New_York')::date
+       from raw.dataset_runs r
+      where r.dataset_key = 'hpd_production_buildings' and r.status = 'success')
+  )
+  from core.projects p
+  where p.source = 'hpd'
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -143,6 +197,21 @@ CREATE TABLE core.milestones (
 
 
 --
+-- Name: new_building_jobs; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.new_building_jobs (
+    job_number text NOT NULL,
+    dataset_key text NOT NULL,
+    record_key text NOT NULL,
+    filed_on date,
+    first_permit_on date,
+    is_withdrawn boolean NOT NULL,
+    proposed_homes integer
+);
+
+
+--
 -- Name: official_indicators; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -153,7 +222,8 @@ CREATE TABLE core.official_indicators (
     unit text NOT NULL,
     report text NOT NULL,
     source_url text NOT NULL,
-    note text
+    note text,
+    report_rank integer DEFAULT 0 NOT NULL
 );
 
 
@@ -232,6 +302,46 @@ CREATE TABLE core.published_benchmarks (
 
 
 --
+-- Name: reconciliation; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.reconciliation (
+    run_at timestamp with time zone NOT NULL,
+    indicator text NOT NULL,
+    fiscal_year smallint,
+    unit text NOT NULL,
+    ours numeric,
+    official numeric,
+    report text,
+    report_rank integer,
+    is_newest boolean NOT NULL,
+    source_url text,
+    difference numeric,
+    difference_share numeric,
+    status text NOT NULL,
+    is_gate boolean NOT NULL,
+    note text,
+    CONSTRAINT reconciliation_status_check CHECK ((status = ANY (ARRAY['pass'::text, 'warn'::text, 'stop'::text, 'info'::text])))
+);
+
+
+--
+-- Name: source_catalog; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.source_catalog (
+    source_key text NOT NULL,
+    kind text NOT NULL,
+    name text NOT NULL,
+    publisher text,
+    identifier text,
+    url text,
+    goes_to text,
+    CONSTRAINT source_catalog_kind_check CHECK ((kind = ANY (ARRAY['dataset'::text, 'document'::text, 'seed'::text])))
+);
+
+
+--
 -- Name: stage_spans; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -261,6 +371,210 @@ CREATE TABLE core.targets (
     source_url text,
     CONSTRAINT targets_kind_check CHECK ((kind = ANY (ARRAY['published'::text, 'interpolated'::text, 'derived'::text])))
 );
+
+
+--
+-- Name: district_progress; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.district_progress AS
+ WITH pledge AS (
+         SELECT core.fiscal_year_start((min(targets.fiscal_year))::integer) AS first_day
+           FROM core.targets
+          WHERE ((targets.metric = 'new_affordable'::text) AND (targets.fiscal_year IS NOT NULL))
+        ), window_years AS (
+         SELECT (core.fiscal_year((core.production_data_through() + 1)) - 5) AS first_fiscal_year,
+            (core.fiscal_year((core.production_data_through() + 1)) - 1) AS last_fiscal_year
+        ), counted AS (
+         SELECT p.project_id,
+            p.name,
+            p.borough,
+            p.community_district,
+            p.council_district,
+            p.channel,
+            p.rule_id,
+            p.path,
+            p.public_land,
+            p.is_new_construction,
+            p.quality_grade,
+            p.total_homes,
+            p.counted_homes,
+            p.homes_0_30_ami,
+            p.homes_31_50_ami,
+            p.homes_51_80_ami,
+            p.homes_81_120_ami,
+            p.homes_121_165_ami,
+            p.source,
+            p.is_candidate,
+            p.program_group,
+            p.planned_tax_benefit,
+            p.start_date,
+            p.completion_date,
+            p.homes_are_estimated,
+            p.grade_reason,
+            r.confidence
+           FROM (core.projects p
+             JOIN core.counting_rules r ON ((r.rule_id = p.rule_id)))
+          WHERE ((p.source = 'hpd'::text) AND (r.counts = 'yes'::text) AND (p.start_date IS NOT NULL))
+        ), started AS (
+         SELECT counted.community_district,
+            sum(counted.counted_homes) FILTER (WHERE (counted.start_date >= ( SELECT pledge.first_day
+                   FROM pledge))) AS started_homes_since_pledge,
+            sum(counted.counted_homes) FILTER (WHERE ((core.fiscal_year(counted.start_date) >= ( SELECT window_years.first_fiscal_year
+                   FROM window_years)) AND (core.fiscal_year(counted.start_date) <= ( SELECT window_years.last_fiscal_year
+                   FROM window_years)))) AS started_homes_last_five_years,
+            array_agg(DISTINCT counted.rule_id ORDER BY counted.rule_id) AS rule_ids,
+            (array_agg(counted.confidence ORDER BY (core.confidence_rank(counted.confidence))))[1] AS lowest_confidence
+           FROM counted
+          GROUP BY counted.community_district
+        ), building_now AS (
+         SELECT p.community_district,
+            sum(b.counted_homes) AS homes_under_construction
+           FROM ((core.stage_spans s_1
+             JOIN core.projects p USING (project_id))
+             JOIN core.buildings b ON ((b.building_id = s_1.building_id)))
+          WHERE ((s_1.stage = 'construction'::text) AND s_1.is_open AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text))
+          GROUP BY p.community_district
+        ), candidates_now AS (
+         SELECT p.community_district,
+            sum(p.counted_homes) AS candidate_homes_in_review
+           FROM core.projects p
+          WHERE (p.is_candidate AND p.is_new_construction AND (EXISTS ( SELECT 1
+                   FROM core.stage_spans s_1
+                  WHERE ((s_1.project_id = p.project_id) AND s_1.is_open AND (s_1.stage = ANY (ARRAY['precertification'::text, 'land_use_review'::text, 'predevelopment'::text]))))))
+          GROUP BY p.community_district
+        )
+ SELECT d.community_district,
+    d.borough,
+    d.name,
+    d.fast_track,
+    d.target_total_2030,
+    d.target_affordable_2030,
+    COALESCE(s.started_homes_since_pledge, (0)::bigint) AS started_homes_since_pledge,
+    COALESCE(s.started_homes_last_five_years, (0)::bigint) AS started_homes_last_five_years,
+    ( SELECT window_years.first_fiscal_year
+           FROM window_years) AS last_five_first_fiscal_year,
+    ( SELECT window_years.last_fiscal_year
+           FROM window_years) AS last_five_last_fiscal_year,
+    COALESCE(n.homes_under_construction, (0)::bigint) AS homes_under_construction,
+    COALESCE(c.candidate_homes_in_review, (0)::bigint) AS candidate_homes_in_review,
+    COALESCE(s.rule_ids, '{}'::text[]) AS rule_ids,
+    s.lowest_confidence
+   FROM (((core.districts d
+     LEFT JOIN started s USING (community_district))
+     LEFT JOIN building_now n USING (community_district))
+     LEFT JOIN candidates_now c USING (community_district))
+  WITH NO DATA;
+
+
+--
+-- Name: fuel; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.fuel AS
+ WITH jobs AS (
+         SELECT new_building_jobs.job_number,
+            min(new_building_jobs.filed_on) AS filed_on,
+            min(new_building_jobs.first_permit_on) AS first_permit_on,
+            bool_or(new_building_jobs.is_withdrawn) AS is_withdrawn,
+            COALESCE(max(new_building_jobs.proposed_homes) FILTER (WHERE (new_building_jobs.dataset_key = 'housing_database'::text)), max(new_building_jobs.proposed_homes)) AS proposed_homes
+           FROM core.new_building_jobs
+          GROUP BY new_building_jobs.job_number
+        ), residential AS (
+         SELECT jobs.job_number,
+            jobs.filed_on,
+            jobs.first_permit_on,
+            jobs.is_withdrawn,
+            jobs.proposed_homes
+           FROM jobs
+          WHERE ((NOT jobs.is_withdrawn) AND (jobs.proposed_homes > 0))
+        ), filed AS (
+         SELECT core.fiscal_year(residential.filed_on) AS fiscal_year,
+            count(*) AS jobs_filed,
+            sum(residential.proposed_homes) AS homes_filed
+           FROM residential
+          WHERE (residential.filed_on IS NOT NULL)
+          GROUP BY (core.fiscal_year(residential.filed_on))
+        ), permitted AS (
+         SELECT core.fiscal_year(residential.first_permit_on) AS fiscal_year,
+            count(*) AS jobs_permitted,
+            sum(residential.proposed_homes) AS homes_permitted
+           FROM residential
+          WHERE (residential.first_permit_on IS NOT NULL)
+          GROUP BY (core.fiscal_year(residential.first_permit_on))
+        )
+ SELECT fiscal_year,
+    COALESCE(f.jobs_filed, (0)::bigint) AS jobs_filed,
+    COALESCE(f.homes_filed, (0)::bigint) AS homes_filed,
+    COALESCE(p.jobs_permitted, (0)::bigint) AS jobs_permitted,
+    COALESCE(p.homes_permitted, (0)::bigint) AS homes_permitted,
+    (fiscal_year = core.fiscal_year(CURRENT_DATE)) AS is_current_year
+   FROM (filed f
+     FULL JOIN permitted p USING (fiscal_year))
+  WHERE ((fiscal_year >= 2014) AND (fiscal_year <= core.fiscal_year(CURRENT_DATE)))
+  WITH NO DATA;
+
+
+--
+-- Name: dataset_runs; Type: TABLE; Schema: raw; Owner: -
+--
+
+CREATE TABLE raw.dataset_runs (
+    run_id bigint NOT NULL,
+    dataset_key text NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    finished_at timestamp with time zone,
+    status text DEFAULT 'running'::text NOT NULL,
+    mode text NOT NULL,
+    updated_since timestamp with time zone,
+    rows_fetched integer,
+    rows_inserted integer,
+    rows_changed integer,
+    rows_total integer,
+    rows_missing integer,
+    source_updated_at timestamp with time zone,
+    error text,
+    CONSTRAINT dataset_runs_mode_check CHECK ((mode = ANY (ARRAY['full'::text, 'incremental'::text, 'seed'::text]))),
+    CONSTRAINT dataset_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'failed'::text])))
+);
+
+
+--
+-- Name: meta; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.meta AS
+ WITH runs AS (
+         SELECT dataset_runs.dataset_key,
+            max(dataset_runs.finished_at) AS retrieved_at,
+            max(dataset_runs.source_updated_at) AS source_updated_at
+           FROM raw.dataset_runs
+          WHERE (dataset_runs.status = 'success'::text)
+          GROUP BY dataset_runs.dataset_key
+        )
+ SELECT c.source_key,
+    c.kind,
+    c.name,
+    c.publisher,
+    c.url,
+    r.source_updated_at,
+    r.retrieved_at,
+        CASE
+            WHEN (c.source_key = ANY (ARRAY['hpd_production_buildings'::text, 'hpd_production_projects'::text])) THEN core.production_data_through()
+            ELSE NULL::date
+        END AS data_through
+   FROM (core.source_catalog c
+     LEFT JOIN runs r ON ((r.dataset_key = c.source_key)))
+UNION ALL
+ SELECT 'pipeline'::text AS source_key,
+    'pipeline'::text AS kind,
+    'Housing Pledge Tracker nightly run'::text AS name,
+    NULL::text AS publisher,
+    NULL::text AS url,
+    NULL::timestamp with time zone AS source_updated_at,
+    now() AS retrieved_at,
+    NULL::date AS data_through
+  WITH NO DATA;
 
 
 --
@@ -308,35 +622,507 @@ CREATE MATERIALIZED VIEW mart.stage_benchmarks AS
 
 
 --
+-- Name: pipeline_now; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.pipeline_now AS
+ WITH stages(stage, stage_order, overlaps_other_stages) AS (
+         VALUES ('precertification'::text,1,false), ('land_use_review'::text,2,false), ('predevelopment'::text,3,false), ('permitting'::text,4,true), ('construction'::text,5,false), ('lease_up'::text,6,false)
+        ), spans AS (
+         SELECT s.stage,
+            p.channel,
+            s.project_id,
+            s.building_id,
+                CASE
+                    WHEN (s.building_id IS NULL) THEN p.counted_homes
+                    ELSE b.counted_homes
+                END AS homes,
+            p.homes_are_estimated,
+            (CURRENT_DATE - s.entered_on) AS days_in_stage,
+            COALESCE(p.rule_id, 'unassigned'::text) AS rule_id,
+            r.confidence,
+            bm.p80_days
+           FROM ((((core.stage_spans s
+             JOIN core.projects p USING (project_id))
+             LEFT JOIN core.buildings b ON ((b.building_id = s.building_id)))
+             LEFT JOIN core.counting_rules r ON ((r.rule_id = p.rule_id)))
+             LEFT JOIN mart.stage_benchmarks bm ON (((bm.stage = s.stage) AND (bm.path = 'all'::text) AND (bm.project_type = 'all'::text))))
+          WHERE (s.is_open AND p.is_new_construction AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text) AND (s.stage IN ( SELECT stages.stage
+                   FROM stages)))
+        ), grouped AS (
+         SELECT spans.stage,
+                CASE
+                    WHEN (GROUPING(spans.channel) = 1) THEN 'all'::text
+                    ELSE spans.channel
+                END AS channel,
+            count(DISTINCT spans.project_id) AS projects,
+            count(DISTINCT spans.building_id) AS buildings,
+            COALESCE(sum(spans.homes), (0)::bigint) AS homes,
+            COALESCE(sum(spans.homes) FILTER (WHERE spans.homes_are_estimated), (0)::bigint) AS estimated_homes,
+            percentile_cont((0.5)::double precision) WITHIN GROUP (ORDER BY ((spans.days_in_stage)::double precision)) AS median_days_in_stage,
+            max(spans.p80_days) AS p80_days,
+            COALESCE(sum(spans.homes) FILTER (WHERE ((spans.days_in_stage)::double precision > spans.p80_days)), (0)::bigint) AS homes_past_80th_percentile,
+            array_agg(DISTINCT spans.rule_id ORDER BY spans.rule_id) AS rule_ids,
+            (array_agg(spans.confidence ORDER BY (core.confidence_rank(spans.confidence))))[1] AS lowest_confidence
+           FROM spans
+          GROUP BY GROUPING SETS ((spans.stage, spans.channel), (spans.stage))
+        ), scaffold AS (
+         SELECT s.stage,
+            s.stage_order,
+            s.overlaps_other_stages,
+            c.channel
+           FROM (stages s
+             CROSS JOIN ( VALUES ('all'::text), ('city_financed'::text), ('required_share'::text)) c(channel))
+        UNION
+         SELECT s.stage,
+            s.stage_order,
+            s.overlaps_other_stages,
+            g_1.channel
+           FROM (stages s
+             JOIN grouped g_1 USING (stage))
+        )
+ SELECT f.stage,
+    f.stage_order,
+    f.overlaps_other_stages,
+    f.channel,
+    COALESCE(g.projects, (0)::bigint) AS projects,
+    COALESCE(g.buildings, (0)::bigint) AS buildings,
+    COALESCE(g.homes, (0)::bigint) AS homes,
+    COALESCE(g.estimated_homes, (0)::bigint) AS estimated_homes,
+    g.median_days_in_stage,
+    g.p80_days,
+    COALESCE(g.homes_past_80th_percentile, (0)::bigint) AS homes_past_80th_percentile,
+    COALESCE(g.rule_ids, '{}'::text[]) AS rule_ids,
+    g.lowest_confidence,
+    CURRENT_DATE AS as_of
+   FROM (scaffold f
+     LEFT JOIN grouped g USING (stage, channel))
+  WITH NO DATA;
+
+
+--
+-- Name: scoreboard_fy; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.scoreboard_fy AS
+ WITH pledge AS (
+         SELECT core.fiscal_year_start((min(targets.fiscal_year))::integer) AS first_day
+           FROM core.targets
+          WHERE ((targets.metric = 'new_affordable'::text) AND (targets.fiscal_year IS NOT NULL))
+        ), projects AS (
+         SELECT p.project_id,
+            p.name,
+            p.borough,
+            p.community_district,
+            p.council_district,
+            p.channel,
+            p.rule_id,
+            p.path,
+            p.public_land,
+            p.is_new_construction,
+            p.quality_grade,
+            p.total_homes,
+            p.counted_homes,
+            p.homes_0_30_ami,
+            p.homes_31_50_ami,
+            p.homes_51_80_ami,
+            p.homes_81_120_ami,
+            p.homes_121_165_ami,
+            p.source,
+            p.is_candidate,
+            p.program_group,
+            p.planned_tax_benefit,
+            p.start_date,
+            p.completion_date,
+            p.homes_are_estimated,
+            p.grade_reason,
+            COALESCE(p.rule_id,
+                CASE
+                    WHEN (NOT p.is_new_construction) THEN 'preservation'::text
+                    ELSE NULL::text
+                END) AS counting_rule
+           FROM core.projects p
+          WHERE (p.source = 'hpd'::text)
+        ), started AS (
+         SELECT core.fiscal_year(projects.start_date) AS fiscal_year,
+            projects.channel,
+            projects.counting_rule,
+            sum(projects.counted_homes) AS started_homes,
+            count(*) AS started_projects,
+            sum((COALESCE(projects.homes_0_30_ami, 0) + COALESCE(projects.homes_31_50_ami, 0))) AS deeply_affordable_low,
+            sum(((COALESCE(projects.homes_0_30_ami, 0) + COALESCE(projects.homes_31_50_ami, 0)) + COALESCE(projects.homes_51_80_ami, 0))) AS deeply_affordable_high
+           FROM projects
+          WHERE (projects.start_date IS NOT NULL)
+          GROUP BY (core.fiscal_year(projects.start_date)), projects.channel, projects.counting_rule
+        ), layers AS (
+         SELECT core.fiscal_year(m.occurred_on) AS fiscal_year,
+            p.channel,
+            p.counting_rule,
+            sum(b.counted_homes) FILTER (WHERE (m.milestone = 'finished'::text)) AS finished_homes,
+            sum(b.counted_homes) FILTER (WHERE (m.milestone = 'occupied'::text)) AS occupied_homes,
+            sum(b.counted_homes) FILTER (WHERE ((m.milestone = 'occupied'::text) AND m.is_estimated)) AS occupied_estimated_homes
+           FROM ((core.milestones m
+             JOIN projects p USING (project_id))
+             JOIN core.buildings b ON ((b.building_id = m.building_id)))
+          WHERE ((m.milestone = ANY (ARRAY['finished'::text, 'occupied'::text])) AND (p.start_date >= ( SELECT pledge.first_day
+                   FROM pledge)))
+          GROUP BY (core.fiscal_year(m.occurred_on)), p.channel, p.counting_rule
+        ), completed AS (
+         SELECT core.fiscal_year(b.completion_date) AS fiscal_year,
+            p.channel,
+            p.counting_rule,
+            sum(b.counted_homes) AS completed_homes_agency
+           FROM (core.buildings b
+             JOIN projects p USING (project_id))
+          WHERE (b.completion_date IS NOT NULL)
+          GROUP BY (core.fiscal_year(b.completion_date)), p.channel, p.counting_rule
+        ), keys AS (
+         SELECT started.fiscal_year,
+            started.channel,
+            started.counting_rule
+           FROM started
+        UNION
+         SELECT layers.fiscal_year,
+            layers.channel,
+            layers.counting_rule
+           FROM layers
+        UNION
+         SELECT completed.fiscal_year,
+            completed.channel,
+            completed.counting_rule
+           FROM completed
+        )
+ SELECT k.fiscal_year,
+    k.channel,
+    k.counting_rule AS rule_id,
+    r.program,
+    r.counts,
+    r.confidence,
+    (k.fiscal_year >= core.fiscal_year(( SELECT pledge.first_day
+           FROM pledge))) AS is_pledge_year,
+    COALESCE(s.started_homes, (0)::bigint) AS started_homes,
+    COALESCE(s.started_projects, (0)::bigint) AS started_projects,
+    COALESCE(s.deeply_affordable_low, (0)::bigint) AS deeply_affordable_low,
+    COALESCE(s.deeply_affordable_high, (0)::bigint) AS deeply_affordable_high,
+    COALESCE(l.finished_homes, (0)::bigint) AS finished_homes,
+    COALESCE(l.occupied_homes, (0)::bigint) AS occupied_homes,
+    COALESCE(l.occupied_estimated_homes, (0)::bigint) AS occupied_estimated_homes,
+    COALESCE(c.completed_homes_agency, (0)::bigint) AS completed_homes_agency
+   FROM ((((keys k
+     LEFT JOIN started s USING (fiscal_year, channel, counting_rule))
+     LEFT JOIN layers l USING (fiscal_year, channel, counting_rule))
+     LEFT JOIN completed c USING (fiscal_year, channel, counting_rule))
+     LEFT JOIN core.counting_rules r ON ((r.rule_id = k.counting_rule)))
+  WHERE (k.fiscal_year >= 2014)
+  WITH NO DATA;
+
+
+--
+-- Name: progress_to_date; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.progress_to_date AS
+ WITH pledge AS (
+         SELECT min(targets.fiscal_year) AS first_fiscal_year,
+            max(targets.fiscal_year) AS last_fiscal_year,
+            core.fiscal_year_start((min(targets.fiscal_year))::integer) AS first_day,
+            core.fiscal_year_end((max(targets.fiscal_year))::integer) AS last_day
+           FROM core.targets
+          WHERE ((targets.metric = 'new_affordable'::text) AND (targets.fiscal_year IS NOT NULL))
+        ), source AS (
+         SELECT meta.data_through,
+            meta.source_updated_at
+           FROM mart.meta
+          WHERE (meta.source_key = 'hpd_production_buildings'::text)
+        ), goals AS (
+         SELECT max(targets.value) FILTER (WHERE (targets.metric = 'new_affordable'::text)) AS goal_homes,
+            max(targets.value) FILTER (WHERE (targets.metric = 'deeply_affordable'::text)) AS deeply_affordable_goal,
+            max(targets.value) FILTER (WHERE (targets.metric = 'formerly_homeless'::text)) AS formerly_homeless_goal,
+            max(targets.value) FILTER (WHERE (targets.metric = 'preserved'::text)) AS preserved_goal
+           FROM core.targets
+          WHERE (targets.fiscal_year IS NULL)
+        ), pledge_rows AS (
+         SELECT s.fiscal_year,
+            s.channel,
+            s.rule_id,
+            s.program,
+            s.counts,
+            s.confidence,
+            s.is_pledge_year,
+            s.started_homes,
+            s.started_projects,
+            s.deeply_affordable_low,
+            s.deeply_affordable_high,
+            s.finished_homes,
+            s.occupied_homes,
+            s.occupied_estimated_homes,
+            s.completed_homes_agency
+           FROM mart.scoreboard_fy s,
+            pledge pledge_1
+          WHERE (s.fiscal_year >= pledge_1.first_fiscal_year)
+        ), counted AS (
+         SELECT sum(pledge_rows.started_homes) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS started_homes,
+            sum(pledge_rows.started_homes) FILTER (WHERE ((pledge_rows.counts = 'yes'::text) AND (pledge_rows.confidence = 'high'::text))) AS started_high_confidence_homes,
+            sum(pledge_rows.started_homes) FILTER (WHERE ((pledge_rows.counts = 'yes'::text) AND (pledge_rows.confidence <> 'high'::text))) AS started_best_guess_homes,
+            sum(pledge_rows.finished_homes) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS finished_homes,
+            sum(pledge_rows.occupied_homes) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS occupied_homes,
+            sum(pledge_rows.occupied_estimated_homes) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS occupied_estimated_homes,
+            sum(pledge_rows.deeply_affordable_low) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS deeply_affordable_low,
+            sum(pledge_rows.deeply_affordable_high) FILTER (WHERE (pledge_rows.counts = 'yes'::text)) AS deeply_affordable_high,
+            sum(pledge_rows.started_homes) FILTER (WHERE (pledge_rows.counts = 'city_counts_no_new_home'::text)) AS down_payment_assistance_homes,
+            sum(pledge_rows.started_homes) FILTER (WHERE (pledge_rows.rule_id = 'preservation'::text)) AS preserved_homes,
+            array_agg(DISTINCT pledge_rows.rule_id ORDER BY pledge_rows.rule_id) FILTER (WHERE ((pledge_rows.counts = 'yes'::text) AND (pledge_rows.started_homes > 0))) AS rule_ids,
+            (array_agg(pledge_rows.confidence ORDER BY (core.confidence_rank(pledge_rows.confidence))) FILTER (WHERE ((pledge_rows.counts = 'yes'::text) AND (pledge_rows.started_homes > 0))))[1] AS lowest_confidence
+           FROM pledge_rows
+        ), expected AS (
+         SELECT
+                CASE
+                    WHEN (source_1.data_through < pledge_1.first_day) THEN NULL::numeric
+                    ELSE ( SELECT round((COALESCE(sum(t.value) FILTER (WHERE (core.fiscal_year_end((t.fiscal_year)::integer) <= source_1.data_through)), (0)::numeric) + COALESCE(sum((((t.value * ((source_1.data_through - core.fiscal_year_start((t.fiscal_year)::integer)) + 1)))::numeric / (((core.fiscal_year_end((t.fiscal_year)::integer) - core.fiscal_year_start((t.fiscal_year)::integer)))::numeric + 1.0))) FILTER (WHERE ((t.fiscal_year = core.fiscal_year(source_1.data_through)) AND (core.fiscal_year_end((t.fiscal_year)::integer) > source_1.data_through))), (0)::numeric))) AS round
+                       FROM core.targets t
+                      WHERE ((t.metric = 'new_affordable'::text) AND (t.fiscal_year IS NOT NULL)))
+                END AS expected_to_date
+           FROM source source_1,
+            pledge pledge_1
+        ), baseline AS (
+         SELECT sum(s.started_homes) FILTER (WHERE (s.counts = 'yes'::text)) AS baseline_started_homes,
+            sum(s.started_homes) FILTER (WHERE (s.counts = ANY (ARRAY['yes'::text, 'city_counts_no_new_home'::text]))) AS baseline_city_count_homes
+           FROM mart.scoreboard_fy s,
+            pledge pledge_1
+          WHERE (s.fiscal_year = (pledge_1.first_fiscal_year - 1))
+        ), homeless AS (
+         SELECT DISTINCT ON (official_indicators.fiscal_year) official_indicators.fiscal_year,
+            official_indicators.value,
+            official_indicators.report,
+            official_indicators.source_url
+           FROM core.official_indicators
+          WHERE (official_indicators.indicator = 'homeless_units_started'::text)
+          ORDER BY official_indicators.fiscal_year, official_indicators.report_rank DESC
+        ), unknown AS (
+         SELECT ((COALESCE(sum(projects.counted_homes) FILTER (WHERE (projects.channel = 'unknown'::text)), (0)::bigint))::numeric / (NULLIF(sum(projects.counted_homes), 0))::numeric) AS unknown_channel_share
+           FROM core.projects
+          WHERE ((projects.source = 'hpd'::text) AND projects.is_new_construction AND (core.fiscal_year(projects.start_date) >= 2022))
+        )
+ SELECT
+        CASE
+            WHEN (source.data_through < pledge.first_day) THEN 'awaiting_data'::text
+            ELSE 'measuring'::text
+        END AS status,
+    source.data_through,
+    ((source.source_updated_at AT TIME ZONE 'America/New_York'::text))::date AS data_published_on,
+    pledge.first_day AS pledge_first_day,
+    pledge.last_day AS pledge_last_day,
+    goals.goal_homes,
+    COALESCE(counted.started_homes, (0)::numeric) AS started_homes,
+    COALESCE(counted.started_high_confidence_homes, (0)::numeric) AS started_high_confidence_homes,
+    COALESCE(counted.started_best_guess_homes, (0)::numeric) AS started_best_guess_homes,
+    COALESCE(counted.finished_homes, (0)::numeric) AS finished_homes,
+    COALESCE(counted.occupied_homes, (0)::numeric) AS occupied_homes,
+    COALESCE(counted.occupied_estimated_homes, (0)::numeric) AS occupied_estimated_homes,
+    expected.expected_to_date,
+    (COALESCE(counted.started_homes, (0)::numeric) - expected.expected_to_date) AS gap_homes,
+    COALESCE(counted.deeply_affordable_low, (0)::numeric) AS deeply_affordable_low,
+    COALESCE(counted.deeply_affordable_high, (0)::numeric) AS deeply_affordable_high,
+    goals.deeply_affordable_goal,
+    ( SELECT sum(h.value) AS sum
+           FROM homeless h
+          WHERE (h.fiscal_year >= pledge.first_fiscal_year)) AS formerly_homeless_homes,
+    goals.formerly_homeless_goal,
+    latest_homeless.fiscal_year AS formerly_homeless_latest_fiscal_year,
+    latest_homeless.value AS formerly_homeless_latest_homes,
+    latest_homeless.report AS formerly_homeless_latest_report,
+    latest_homeless.source_url AS formerly_homeless_latest_source_url,
+    COALESCE(counted.down_payment_assistance_homes, (0)::numeric) AS down_payment_assistance_homes,
+    COALESCE(counted.preserved_homes, (0)::numeric) AS preserved_homes,
+    goals.preserved_goal,
+    (pledge.first_fiscal_year - 1) AS baseline_fiscal_year,
+    baseline.baseline_started_homes,
+    baseline.baseline_city_count_homes,
+    unknown.unknown_channel_share,
+    COALESCE(counted.rule_ids, '{}'::text[]) AS rule_ids,
+    counted.lowest_confidence
+   FROM pledge,
+    source,
+    goals,
+    counted,
+    expected,
+    baseline,
+    (unknown
+     LEFT JOIN LATERAL ( SELECT homeless.fiscal_year,
+            homeless.value,
+            homeless.report,
+            homeless.source_url
+           FROM homeless
+          ORDER BY homeless.fiscal_year DESC
+         LIMIT 1) latest_homeless ON (true))
+  WITH NO DATA;
+
+
+--
+-- Name: project_timeline; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.project_timeline AS
+ WITH items AS (
+         SELECT milestones.project_id,
+            milestones.building_id,
+            'milestone'::text AS kind,
+            milestones.milestone AS item,
+            milestones.occurred_on AS starts_on,
+            NULL::date AS ends_on,
+            false AS is_open,
+            milestones.is_estimated,
+            NULL::integer AS days,
+            milestones.dataset_key,
+            milestones.record_key
+           FROM core.milestones
+        UNION ALL
+         SELECT stage_spans.project_id,
+            stage_spans.building_id,
+            'stage'::text,
+            stage_spans.stage,
+            stage_spans.entered_on,
+            stage_spans.exited_on,
+            stage_spans.is_open,
+            stage_spans.is_estimated,
+            stage_spans.days,
+            NULL::text,
+            NULL::text
+           FROM core.stage_spans
+        )
+ SELECT p.project_id,
+    p.name AS project_name,
+    p.borough,
+    p.community_district,
+    p.channel,
+    p.rule_id,
+    r.confidence,
+    p.path,
+    p.quality_grade,
+    p.is_candidate,
+    p.counted_homes AS project_homes,
+    p.homes_are_estimated,
+    i.building_id,
+    b.address,
+    b.counted_homes AS building_homes,
+    i.kind,
+    i.item,
+    i.starts_on,
+    i.ends_on,
+    i.is_open,
+    i.is_estimated,
+    i.days,
+    i.dataset_key,
+    i.record_key,
+    c.url AS source_url
+   FROM ((((items i
+     JOIN core.projects p USING (project_id))
+     LEFT JOIN core.counting_rules r ON ((r.rule_id = p.rule_id)))
+     LEFT JOIN core.buildings b ON ((b.building_id = i.building_id)))
+     LEFT JOIN core.source_catalog c ON ((c.source_key = i.dataset_key)))
+  WHERE (p.is_new_construction AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text))
+  WITH NO DATA;
+
+
+--
+-- Name: ramp; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.ramp AS
+ WITH targets AS (
+         SELECT targets.fiscal_year,
+            targets.value,
+            targets.kind,
+            targets.note,
+            targets.source_url
+           FROM core.targets
+          WHERE ((targets.metric = 'new_affordable'::text) AND (targets.fiscal_year IS NOT NULL))
+        ), through AS (
+         SELECT meta.data_through
+           FROM mart.meta
+          WHERE (meta.source_key = 'hpd_production_buildings'::text)
+        ), started AS (
+         SELECT scoreboard_fy.fiscal_year,
+            sum(scoreboard_fy.started_homes) AS homes,
+            sum(scoreboard_fy.started_homes) FILTER (WHERE (scoreboard_fy.channel = 'city_financed'::text)) AS city_financed_homes,
+            array_agg(DISTINCT scoreboard_fy.rule_id ORDER BY scoreboard_fy.rule_id) FILTER (WHERE (scoreboard_fy.started_homes > 0)) AS rule_ids,
+            (array_agg(scoreboard_fy.confidence ORDER BY (core.confidence_rank(scoreboard_fy.confidence))) FILTER (WHERE (scoreboard_fy.started_homes > 0)))[1] AS lowest_confidence
+           FROM mart.scoreboard_fy
+          WHERE (scoreboard_fy.counts = 'yes'::text)
+          GROUP BY scoreboard_fy.fiscal_year
+        ), years AS (
+         SELECT t.fiscal_year,
+            t.value,
+            t.kind,
+            t.note,
+            t.source_url,
+                CASE
+                    WHEN (( SELECT through.data_through
+                       FROM through) >= core.fiscal_year_end((t.fiscal_year)::integer)) THEN 'full'::text
+                    WHEN (( SELECT through.data_through
+                       FROM through) >= core.fiscal_year_start((t.fiscal_year)::integer)) THEN 'partial'::text
+                    ELSE 'none'::text
+                END AS data_coverage
+           FROM targets t
+        )
+ SELECT y.fiscal_year,
+    y.value AS target_homes,
+    y.kind AS target_kind,
+    y.note AS target_note,
+    y.source_url AS target_source_url,
+    sum(y.value) OVER (ORDER BY y.fiscal_year) AS cumulative_target,
+    c.value AS city_financed_target,
+    y.data_coverage,
+        CASE
+            WHEN (y.data_coverage <> 'none'::text) THEN COALESCE(s.homes, (0)::numeric)
+            ELSE NULL::numeric
+        END AS started_homes,
+        CASE
+            WHEN (y.data_coverage <> 'none'::text) THEN COALESCE(s.city_financed_homes, (0)::numeric)
+            ELSE NULL::numeric
+        END AS city_financed_started_homes,
+        CASE
+            WHEN (y.data_coverage <> 'none'::text) THEN sum(COALESCE(s.homes, (0)::numeric)) OVER (ORDER BY y.fiscal_year)
+            ELSE NULL::numeric
+        END AS cumulative_started,
+    COALESCE(s.rule_ids, '{}'::text[]) AS rule_ids,
+    s.lowest_confidence
+   FROM ((years y
+     LEFT JOIN started s USING (fiscal_year))
+     LEFT JOIN core.targets c ON (((c.metric = 'city_financed'::text) AND (c.fiscal_year = y.fiscal_year))))
+  WITH NO DATA;
+
+
+--
+-- Name: reconciliation; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.reconciliation AS
+ SELECT run_at,
+    indicator,
+    fiscal_year,
+    unit,
+    ours,
+    official,
+    report,
+    report_rank,
+    is_newest,
+    source_url,
+    difference,
+    difference_share,
+    status,
+    is_gate,
+    note
+   FROM core.reconciliation
+  WITH NO DATA;
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.schema_migrations (
     version character varying NOT NULL
-);
-
-
---
--- Name: dataset_runs; Type: TABLE; Schema: raw; Owner: -
---
-
-CREATE TABLE raw.dataset_runs (
-    run_id bigint NOT NULL,
-    dataset_key text NOT NULL,
-    started_at timestamp with time zone DEFAULT now() NOT NULL,
-    finished_at timestamp with time zone,
-    status text DEFAULT 'running'::text NOT NULL,
-    mode text NOT NULL,
-    updated_since timestamp with time zone,
-    rows_fetched integer,
-    rows_inserted integer,
-    rows_changed integer,
-    rows_total integer,
-    rows_missing integer,
-    source_updated_at timestamp with time zone,
-    error text,
-    CONSTRAINT dataset_runs_mode_check CHECK ((mode = ANY (ARRAY['full'::text, 'incremental'::text, 'seed'::text]))),
-    CONSTRAINT dataset_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'failed'::text])))
 );
 
 
@@ -414,6 +1200,14 @@ ALTER TABLE ONLY core.lot_map
 
 
 --
+-- Name: new_building_jobs new_building_jobs_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.new_building_jobs
+    ADD CONSTRAINT new_building_jobs_pkey PRIMARY KEY (dataset_key, record_key);
+
+
+--
 -- Name: project_links project_links_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -427,6 +1221,14 @@ ALTER TABLE ONLY core.project_links
 
 ALTER TABLE ONLY core.projects
     ADD CONSTRAINT projects_pkey PRIMARY KEY (project_id);
+
+
+--
+-- Name: source_catalog source_catalog_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.source_catalog
+    ADD CONSTRAINT source_catalog_pkey PRIMARY KEY (source_key);
 
 
 --
@@ -500,6 +1302,76 @@ CREATE INDEX stage_spans_project ON core.stage_spans USING btree (project_id);
 --
 
 CREATE INDEX stage_spans_stage_idx ON core.stage_spans USING btree (stage);
+
+
+--
+-- Name: district_progress_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX district_progress_key ON mart.district_progress USING btree (community_district);
+
+
+--
+-- Name: fuel_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX fuel_key ON mart.fuel USING btree (fiscal_year);
+
+
+--
+-- Name: meta_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX meta_key ON mart.meta USING btree (source_key);
+
+
+--
+-- Name: pipeline_now_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX pipeline_now_key ON mart.pipeline_now USING btree (stage, channel);
+
+
+--
+-- Name: progress_to_date_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX progress_to_date_key ON mart.progress_to_date USING btree (status);
+
+
+--
+-- Name: project_timeline_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX project_timeline_key ON mart.project_timeline USING btree (project_id, COALESCE(building_id, ''::text), kind, item);
+
+
+--
+-- Name: project_timeline_project; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE INDEX project_timeline_project ON mart.project_timeline USING btree (project_id);
+
+
+--
+-- Name: ramp_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX ramp_key ON mart.ramp USING btree (fiscal_year);
+
+
+--
+-- Name: reconciliation_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX reconciliation_key ON mart.reconciliation USING btree (indicator, COALESCE((fiscal_year)::integer, 0), COALESCE(report, ''::text));
+
+
+--
+-- Name: scoreboard_fy_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX scoreboard_fy_key ON mart.scoreboard_fy USING btree (fiscal_year, channel, rule_id);
 
 
 --
@@ -578,4 +1450,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('0001'),
     ('0002'),
     ('0003'),
-    ('0004');
+    ('0004'),
+    ('0005');

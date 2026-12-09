@@ -9,6 +9,12 @@ Working notes for the site's method page. Our figures come from `pipeline/report
 - **Real clock.** Runs from a project's first public record to finished. The first public record is the earliest dated record linked to the project: a land use application, an environmental review, a new building job, or the housing agency's start date. Only links accepted automatically or by a reviewer count.
 - **Occupied.** Estimated as finished plus 210 days, and labeled estimated. 210 days is the median lease-up in Fiscal Year 2025 (Streamlining Procedures to Expedite Equitable Development report, May 2026). The estimate stays until we have observed at least 30 lotteries change to "all units filled" between nightly snapshots. Our own median then replaces it.
 
+## How totals are checked
+
+- **Reconciliation.** Every night, our homes started by fiscal year, new and preserved, are compared with the newest Mayor's Management Report before the site refreshes. On December 9, 2026 they matched the Fiscal Year 2026 report exactly for every Fiscal Year from 2022 to 2026 (for example 26,913 homes in Fiscal Year 2026), and Fiscal Year 2026 new construction matched its 13,121 exactly. Homes completed, by the housing agency's completion date, match exactly for Fiscal Years 2023 to 2026, and within 55 homes for 2022. A difference above 10 percent in any of the three most recent complete fiscal years stops the refresh; 3 to 10 percent is flagged.
+- **Revisions.** Reports revise past years. The July 2024 announcement gave 14,706 new construction starts for Fiscal Year 2024; the production data now show 15,777, in line with the 60 percent new construction share the Fiscal Year 2026 report gives for that year. The site compares with the newest report and lists the earlier figures.
+- **Why the headline can show no pledge homes yet.** The housing agency's production data, published September 30, 2026, cover starts through June 30, 2026, the day before the pledge began on July 1, 2026. Until data reaching past that day are published, the headline says so instead of showing a gap, and shows Fiscal Year 2026 as the year before the pledge: 12,950 homes under the counting rules that count toward the pledge, or 13,121 in the city's own count, which adds 171 down payment assistance homes. "Expected to date" is always measured at the last day the data cover, never at today's date, so a publishing delay doesn't show as a shortfall.
+
 ## Large gaps against published figures
 
 ### Real clock (`real_clock_median`)

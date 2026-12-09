@@ -13,7 +13,7 @@ STEPS = {
     "marts": "Refresh the materialized views the web app reads.",
     "forecast": "Run the forecast simulations.",
 }
-NOT_BUILT = {"reconcile", "marts", "forecast"}
+NOT_BUILT = {"forecast"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -142,6 +142,51 @@ def run_stages() -> int:
     return 0
 
 
+def run_reconcile() -> int:
+    from datetime import date
+
+    from pipeline.db import connect
+    from pipeline.model import reconcile
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    with connect(settings.database_url) as conn:
+        result = reconcile.run(conn)
+    text = reconcile.markdown(result, date.today())
+    path = settings.repo_root / REPORTS_DIR / "reconcile.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(text)
+    print(f"wrote {path.relative_to(settings.repo_root)}")
+    if result.stopped:
+        print("reconcile stopped: the mart views will not be refreshed", file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_marts() -> int:
+    from datetime import date
+
+    from pipeline import marts
+    from pipeline.db import connect
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    with connect(settings.database_url) as conn:
+        try:
+            summary = marts.run(conn)
+        except marts.NotReconciled as exc:
+            print(f"marts not refreshed: {exc}", file=sys.stderr)
+            return 1
+    text = marts.markdown(summary, date.today())
+    path = settings.repo_root / REPORTS_DIR / "scoreboard.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(text)
+    print(f"wrote {path.relative_to(settings.repo_root)}")
+    return 0
+
+
 def run_review(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -178,6 +223,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_review(args)
     if args.step == "stages":
         return run_stages()
+    if args.step == "reconcile":
+        return run_reconcile()
+    if args.step == "marts":
+        return run_marts()
     print(f"pipeline {args.step}: not built yet")
     return 0
 

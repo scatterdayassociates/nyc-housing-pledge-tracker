@@ -20,6 +20,7 @@ class Dataset:
     track_changes: bool
     filter: str | None = None
     select: tuple[str, ...] = field(default_factory=tuple)
+    publisher: str | None = None
 
 
 def load_catalog(path: Path = DATASETS_FILE) -> list[Dataset]:
@@ -44,6 +45,19 @@ def load_catalog(path: Path = DATASETS_FILE) -> list[Dataset]:
                 track_changes=bool(entry.get("track_changes", False)),
                 filter=entry.get("filter"),
                 select=tuple(entry.get("select") or ()),
+                publisher=entry.get("publisher"),
             )
         )
     return datasets
+
+
+PORTAL_PAGE = "https://data.cityofnewyork.us/d/{identifier}"
+
+
+def load_manual_sources(path: Path = DATASETS_FILE) -> list[dict]:
+    """Documents entered by hand: key, name, url and where their figures go."""
+    entries = yaml.safe_load(path.read_text()).get("manual_sources") or []
+    keys = [e["key"] for e in entries]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate manual source key")
+    return entries

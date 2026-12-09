@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -129,6 +130,26 @@ def _csv_rows(path: Path) -> list[dict]:
         return list(csv.DictReader(handle))
 
 
+MANAGEMENT_REPORT = re.compile(
+    r"^(Preliminary )?Mayor's Management Report Fiscal Year (\d{4})$", re.IGNORECASE
+)
+
+
+def report_rank(report: str) -> int:
+    """Order reports so the newest Mayor's Management Report ranks highest.
+
+    The full report for a fiscal year ranks above that year's preliminary report, which ranks
+    above every earlier edition. Any other document (an announcement, a press release) ranks 0,
+    below every edition of the report: its figures are kept as earlier versions, never as the
+    newest.
+    """
+    match = MANAGEMENT_REPORT.match(report.strip())
+    if not match:
+        return 0
+    preliminary, year = match.groups()
+    return int(year) * 10 + (0 if preliminary else 1)
+
+
 def official_indicators_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
     return [
         (
@@ -139,6 +160,7 @@ def official_indicators_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
             r["report"],
             r["source_url"],
             _blank_to_none(r["note"]),
+            report_rank(r["report"]),
         )
         for r in _csv_rows(seeds_dir / "official_indicators.csv")
     ]
@@ -217,7 +239,7 @@ TABLES = {
     "targets": ("core.targets", "metric, fiscal_year, value, kind, note, source_url"),
     "official_indicators": (
         "core.official_indicators",
-        "fiscal_year, indicator, value, unit, report, source_url, note",
+        "fiscal_year, indicator, value, unit, report, source_url, note, report_rank",
     ),
     "published_benchmarks": (
         "core.published_benchmarks",
@@ -227,20 +249,77 @@ TABLES = {
         "core.districts",
         "community_district, borough, name, fast_track, target_total_2030, target_affordable_2030",
     ),
+    "source_catalog": (
+        "core.source_catalog",
+        "source_key, kind, name, publisher, identifier, url, goes_to",
+    ),
 }
+
+# The file behind each seed table, to name the document it was built from.
+SEED_FILES = {
+    "counting_rules": "counting_rules.yaml",
+    "targets": "targets.yaml",
+    "official_indicators": "official_indicators.csv",
+    "published_benchmarks": "published_benchmarks.csv",
+    "districts": "fast_track_districts.csv",
+}
+SEED_NAMES = {
+    "counting_rules": "Counting rules, checked by hand from published program rules",
+    "published_benchmarks": "Published stage times, checked by hand from each cited report",
+}
+
+
+def source_catalog_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    """Every source the site cites: datasets, documents entered by hand and the seed files."""
+    from pipeline.catalog import PORTAL_PAGE, load_catalog, load_manual_sources
+
+    path = seeds_dir / "datasets.yaml"
+    rows = [
+        (d.key, "dataset", d.name, d.publisher, d.identifier,
+         PORTAL_PAGE.format(identifier=d.identifier), None)
+        for d in load_catalog(path)
+    ]  # fmt: skip
+    documents = load_manual_sources(path)
+    rows += [
+        (d["key"], "document", d["name"], None, None, d["url"], d.get("goes_to")) for d in documents
+    ]
+    for seed, filename in SEED_FILES.items():
+        source = next((d for d in documents if d.get("goes_to") == f"seeds/{filename}"), None)
+        name = source["name"] if source else SEED_NAMES[seed]
+        url = source["url"] if source else None
+        rows.append((f"seed:{seed}", "seed", name, None, None, url, f"seeds/{filename}"))
+    return rows
+
+
+# Seed tables other tables point to: updated in place by key, so a reload never breaks the
+# references (core.projects.rule_id). A rule removed from the file while projects still use it
+# fails the load, as it should.
+KEYED = {"counting_rules": "rule_id"}
 
 
 def _replace_table(conn: psycopg.Connection, seed: str, rows: list[tuple]) -> int:
     table, columns = TABLES[seed]
-    placeholders = ", ".join(["%s"] * len(columns.split(",")))
+    names = [c.strip() for c in columns.split(",")]
+    placeholders = ", ".join(["%s"] * len(names))
     with conn.cursor() as cur:
         cur.execute(
             "insert into raw.dataset_runs (dataset_key, mode) values (%s, 'seed') returning run_id",
             (f"seed:{seed}",),
         )
         run_id = cur.fetchone()[0]
-        cur.execute(f"delete from {table}")
-        cur.executemany(f"insert into {table} ({columns}) values ({placeholders})", rows)
+        key = KEYED.get(seed)
+        if key:
+            updates = ", ".join(f"{n} = excluded.{n}" for n in names if n != key)
+            cur.executemany(
+                f"insert into {table} ({columns}) values ({placeholders}) "
+                f"on conflict ({key}) do update set {updates}",
+                rows,
+            )
+            kept = [row[names.index(key)] for row in rows]
+            cur.execute(f"delete from {table} where not ({key} = any(%s))", (kept,))
+        else:
+            cur.execute(f"delete from {table}")
+            cur.executemany(f"insert into {table} ({columns}) values ({placeholders})", rows)
         cur.execute(
             "update raw.dataset_runs set status = 'success', finished_at = now(), "
             "rows_fetched = %s, rows_inserted = %s, rows_total = %s where run_id = %s",
@@ -263,6 +342,7 @@ def load_seeds(conn: psycopg.Connection, seeds_dir: Path = SEEDS_DIR) -> dict[st
         "districts": _replace_table(
             conn, "districts", districts_rows(boundary_codes(conn), seeds_dir)
         ),
+        "source_catalog": _replace_table(conn, "source_catalog", source_catalog_rows(seeds_dir)),
     }
     conn.commit()
     return counts
