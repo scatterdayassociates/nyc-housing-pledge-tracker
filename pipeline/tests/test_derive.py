@@ -162,3 +162,66 @@ def test_review_candidates():
     assert sorted(out.index) == ["ceqr-20HPD001K", "ceqr-20HPD004K"]
     assert out.loc["ceqr-20HPD001K", "total_homes"] == 120
     assert not out.loc["ceqr-20HPD004K", "is_new_construction"]
+
+
+def test_visible_on_is_the_earliest_watched_record_linked_to_a_project():
+    landuse = pd.DataFrame(
+        [
+            _landuse(record_key="agency", applicant="HPD"),
+            _landuse(record_key="private", applicant="Some LLC"),  # not watched
+            _landuse(record_key="inclusionary", applicant="Some LLC", mih=True),
+        ]
+    )
+    reviews = pd.DataFrame(
+        {
+            "dataset_key": "review_projects",
+            "record_key": ["led", "planning"],
+            "lead_agency": ["Department of Housing Preservation & Development",
+                            "Department of City Planning"],
+        }
+    )  # fmt: skip
+    links = pd.DataFrame(
+        [
+            ("p1", "landuse_projects", "agency", "auto", D(2019, 5, 1)),
+            ("p1", "review_projects", "led", "accepted", D(2018, 2, 1)),
+            ("p1", "landuse_projects", "private", "auto", D(2015, 1, 1)),  # earlier, not watched
+            ("p2", "review_projects", "led", "queued", D(2017, 1, 1)),  # not decided yet
+            ("p2", "review_projects", "planning", "auto", D(2016, 1, 1)),  # not watched
+            ("p3", "landuse_projects", "inclusionary", "auto", D(2020, 3, 1)),
+            ("p4", "review_projects", "led", "rejected", D(2017, 1, 1)),
+        ],
+        columns=["project_id", "dataset_key", "record_key", "status", "source_date"],
+    )
+    assert derive.visible_on(links, landuse, reviews).to_dict() == {
+        "p1": D(2018, 2, 1),
+        "p3": D(2020, 3, 1),
+    }
+    assert derive.visible_on(links[links.project_id == "p4"], landuse, reviews).empty
+
+
+def test_a_city_financed_project_is_visible_only_through_housing_agency_records():
+    landuse = pd.DataFrame(
+        [
+            _landuse(record_key="inclusionary", applicant="Some LLC", mih=True),
+            _landuse(record_key="agency", applicant="HPD"),
+        ]
+    )
+    reviews = pd.DataFrame(columns=["dataset_key", "record_key", "lead_agency"])
+    links = pd.DataFrame(
+        [
+            ("city", "landuse_projects", "inclusionary", "auto", D(2016, 1, 1)),
+            ("city", "landuse_projects", "agency", "auto", D(2018, 1, 1)),
+            ("city-mih-only", "landuse_projects", "inclusionary", "auto", D(2016, 1, 1)),
+            ("required", "landuse_projects", "inclusionary", "auto", D(2016, 1, 1)),
+        ],
+        columns=["project_id", "dataset_key", "record_key", "status", "source_date"],
+    )
+    channels = pd.Series(
+        {"city": "city_financed", "city-mih-only": "city_financed", "required": "required_share"}
+    )
+    # An inclusionary application by a private applicant makes a required-share candidate,
+    # so it cannot show a city-financed project before its start.
+    assert derive.visible_on(links, landuse, reviews, channels).to_dict() == {
+        "city": D(2018, 1, 1),
+        "required": D(2016, 1, 1),
+    }

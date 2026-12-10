@@ -306,3 +306,35 @@ def test_review_by_lot_scores_name_matches_higher():
     assert links.loc["named", "score"] == 0.9
     assert links.loc["by-address", "score"] == 0.9
     assert links.loc["other", "score"] == 0.6
+
+
+def test_review_same_block_queues_a_named_review_on_a_renumbered_lot():
+    agency = "Department of Housing Preservation & Development"
+    r = reviews(
+        {"record_key": "named", "ceqr": "A", "name": "Meeker Gardens", "lead_agency": agency},
+        {"record_key": "by-address", "ceqr": "B", "name": "280 Meeker Ave", "lead_agency": agency},
+        {"record_key": "same-lot", "ceqr": "C", "name": "Meeker Gardens", "lead_agency": agency},
+        {"record_key": "other-block", "ceqr": "D", "name": "Meeker Gardens", "lead_agency": agency},
+        {"record_key": "other-name", "ceqr": "E", "name": "Taxi depot", "lead_agency": agency},
+        {"record_key": "planning", "ceqr": "F", "name": "Meeker Gardens",
+         "lead_agency": "Department of City Planning"},
+        {"record_key": "after", "ceqr": "G", "name": "Meeker Gardens", "lead_agency": agency,
+         "first_date": date(2020, 6, 16)},
+        {"record_key": "too-old", "ceqr": "H", "name": "Meeker Gardens", "lead_agency": agency,
+         "first_date": date(2008, 6, 14)},
+        {"record_key": "ended", "ceqr": "I", "name": "Meeker Gardens", "lead_agency": agency,
+         "ended": True},
+        {"record_key": "area-wide", "ceqr": "J", "name": "Meeker Gardens", "lead_agency": agency},
+    )  # fmt: skip
+    neighbor = "3027420001"  # same block (302742), another lot
+    lots = pd.DataFrame(
+        [(c, neighbor) for c in "ABEFGHI"]
+        + [("C", "3027420009"), ("D", "3027430001")]
+        + [("J", f"30274{i:05d}") for i in range(51)],
+        columns=["ceqr", "base_bbl"],
+    )
+    links = rules.review_same_block(buildings(), r, lots)
+    assert sorted(links.record_key) == ["by-address", "named"]
+    assert set(links.score) == {0.7}  # always queued for a reviewer
+    assert set(links.method) == {"review_block"}
+    assert set(links.matched_on) == {"302742"}

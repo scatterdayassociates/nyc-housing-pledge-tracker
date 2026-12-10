@@ -1,6 +1,6 @@
 # Reconciliation
 
-Run on December 9, 2026. Our figures come from the housing agency's production data on New York City Open Data, which covers project starts through June 30, 2026. Official figures come from `seeds/official_indicators.csv`.
+Run on December 10, 2026. Our figures come from the housing agency's production data on New York City Open Data, which covers project starts through June 30, 2026. Official figures come from `seeds/official_indicators.csv`.
 
 **Passed: every gate figure is within 3 percent of the official one.**
 

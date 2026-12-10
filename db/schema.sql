@@ -95,6 +95,52 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: bottleneck_flags; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.bottleneck_flags (
+    run_at timestamp with time zone NOT NULL,
+    stage text NOT NULL,
+    stage_order smallint NOT NULL,
+    red_count smallint NOT NULL,
+    measured_count smallint NOT NULL,
+    flag_threshold smallint NOT NULL,
+    is_flagged boolean NOT NULL,
+    window_start date NOT NULL,
+    window_end date NOT NULL,
+    note text
+);
+
+
+--
+-- Name: bottleneck_measures; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.bottleneck_measures (
+    run_at timestamp with time zone NOT NULL,
+    stage text NOT NULL,
+    stage_order smallint NOT NULL,
+    measure text NOT NULL,
+    measure_order smallint NOT NULL,
+    value numeric,
+    unit text NOT NULL,
+    threshold numeric,
+    red_when text,
+    compared_with text,
+    benchmark_measure text,
+    source_url text,
+    status text NOT NULL,
+    basis_count integer,
+    population text NOT NULL,
+    note text,
+    window_start date NOT NULL,
+    window_end date NOT NULL,
+    CONSTRAINT bottleneck_measures_measure_check CHECK ((measure = ANY (ARRAY['median_days'::text, 'flow_ratio'::text, 'queue_trend'::text, 'stalled_share'::text, 'real_clock_share'::text]))),
+    CONSTRAINT bottleneck_measures_status_check CHECK ((status = ANY (ARRAY['red'::text, 'clear'::text, 'not_measured'::text, 'context'::text])))
+);
+
+
+--
 -- Name: buildings; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -150,6 +196,37 @@ CREATE TABLE core.districts (
     fast_track boolean DEFAULT false NOT NULL,
     target_total_2030 integer,
     target_affordable_2030 integer
+);
+
+
+--
+-- Name: forecast; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.forecast (
+    run_at timestamp with time zone NOT NULL,
+    kind text NOT NULL,
+    as_of date NOT NULL,
+    scenario text NOT NULL,
+    fiscal_year smallint NOT NULL,
+    channel text NOT NULL,
+    runs integer NOT NULL,
+    p10 numeric NOT NULL,
+    p50 numeric NOT NULL,
+    p90 numeric NOT NULL,
+    first_fiscal_year smallint NOT NULL,
+    cumulative_p10 numeric NOT NULL,
+    cumulative_p50 numeric NOT NULL,
+    cumulative_p90 numeric NOT NULL,
+    pipeline_p50 numeric,
+    arrivals_p50 numeric,
+    actual_homes numeric,
+    is_within_band boolean,
+    rule_ids text[] NOT NULL,
+    lowest_confidence text,
+    method text NOT NULL,
+    CONSTRAINT forecast_channel_check CHECK ((channel = ANY (ARRAY['city_financed'::text, 'required_share'::text, 'all'::text]))),
+    CONSTRAINT forecast_kind_check CHECK ((kind = ANY (ARRAY['live'::text, 'backtest'::text])))
 );
 
 
@@ -277,6 +354,7 @@ CREATE TABLE core.projects (
     completion_date date,
     homes_are_estimated boolean DEFAULT false NOT NULL,
     grade_reason text,
+    visible_on date,
     CONSTRAINT projects_channel_check CHECK ((channel = ANY (ARRAY['city_financed'::text, 'required_share'::text, 'unknown'::text]))),
     CONSTRAINT projects_path_check CHECK ((path = ANY (ARRAY['rezoning'::text, 'as_of_right'::text, 'unknown'::text]))),
     CONSTRAINT projects_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar]))),
@@ -326,6 +404,61 @@ CREATE TABLE core.reconciliation (
 
 
 --
+-- Name: reform_scorecard; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.reform_scorecard (
+    run_at timestamp with time zone NOT NULL,
+    reform_id text NOT NULL,
+    name text NOT NULL,
+    stage text NOT NULL,
+    applies_to text NOT NULL,
+    target_days numeric,
+    target_text text NOT NULL,
+    baseline_days numeric,
+    baseline_text text,
+    start_date date,
+    start_basis text NOT NULL,
+    status text NOT NULL,
+    recent_median_days numeric,
+    recent_spans integer,
+    since_start_median_days numeric,
+    since_start_spans integer,
+    source text NOT NULL,
+    source_url text NOT NULL,
+    window_start date NOT NULL,
+    window_end date NOT NULL,
+    note text,
+    CONSTRAINT reform_scorecard_status_check CHECK ((status = ANY (ARRAY['not_started'::text, 'no_start_date'::text, 'too_early'::text, 'within_target'::text, 'above_target'::text, 'not_tracked'::text])))
+);
+
+
+--
+-- Name: reforms; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.reforms (
+    reform_id text NOT NULL,
+    name text NOT NULL,
+    stage text NOT NULL,
+    target_measure text NOT NULL,
+    baseline_measure text,
+    target_days numeric,
+    saving_days numeric,
+    target_kind text NOT NULL,
+    applies_to text NOT NULL,
+    start_date date,
+    start_basis text NOT NULL,
+    is_tracked boolean NOT NULL,
+    source text NOT NULL,
+    source_url text NOT NULL,
+    note text,
+    CONSTRAINT reforms_applies_to_check CHECK ((applies_to = ANY (ARRAY['all'::text, 'fast_track_districts'::text, 'publicly_financed'::text]))),
+    CONSTRAINT reforms_target_kind_check CHECK ((target_kind = ANY (ARRAY['cap'::text, 'saving'::text])))
+);
+
+
+--
 -- Name: source_catalog; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -371,6 +504,52 @@ CREATE TABLE core.targets (
     source_url text,
     CONSTRAINT targets_kind_check CHECK ((kind = ANY (ARRAY['published'::text, 'interpolated'::text, 'derived'::text])))
 );
+
+
+--
+-- Name: bottleneck_flags; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.bottleneck_flags AS
+ SELECT run_at,
+    stage,
+    stage_order,
+    red_count,
+    measured_count,
+    flag_threshold,
+    is_flagged,
+    window_start,
+    window_end,
+    note
+   FROM core.bottleneck_flags
+  WITH NO DATA;
+
+
+--
+-- Name: bottleneck_measures; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.bottleneck_measures AS
+ SELECT run_at,
+    stage,
+    stage_order,
+    measure,
+    measure_order,
+    value,
+    unit,
+    threshold,
+    red_when,
+    compared_with,
+    benchmark_measure,
+    source_url,
+    status,
+    basis_count,
+    population,
+    note,
+    window_start,
+    window_end
+   FROM core.bottleneck_measures
+  WITH NO DATA;
 
 
 --
@@ -464,6 +643,68 @@ CREATE MATERIALIZED VIEW mart.district_progress AS
      LEFT JOIN started s USING (community_district))
      LEFT JOIN building_now n USING (community_district))
      LEFT JOIN candidates_now c USING (community_district))
+  WITH NO DATA;
+
+
+--
+-- Name: forecast; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.forecast AS
+ SELECT run_at,
+    kind,
+    as_of,
+    scenario,
+    fiscal_year,
+    channel,
+    runs,
+    p10,
+    p50,
+    p90,
+    first_fiscal_year,
+    cumulative_p10,
+    cumulative_p50,
+    cumulative_p90,
+    pipeline_p50,
+    arrivals_p50,
+    actual_homes,
+    is_within_band,
+    rule_ids,
+    lowest_confidence,
+    method
+   FROM core.forecast
+  WHERE (kind = 'live'::text)
+  WITH NO DATA;
+
+
+--
+-- Name: forecast_backtest; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.forecast_backtest AS
+ SELECT run_at,
+    kind,
+    as_of,
+    scenario,
+    fiscal_year,
+    channel,
+    runs,
+    p10,
+    p50,
+    p90,
+    first_fiscal_year,
+    cumulative_p10,
+    cumulative_p50,
+    cumulative_p90,
+    pipeline_p50,
+    arrivals_p50,
+    actual_homes,
+    is_within_band,
+    rule_ids,
+    lowest_confidence,
+    method
+   FROM core.forecast
+  WHERE (kind = 'backtest'::text)
   WITH NO DATA;
 
 
@@ -1118,6 +1359,36 @@ CREATE MATERIALIZED VIEW mart.reconciliation AS
 
 
 --
+-- Name: reform_scorecard; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.reform_scorecard AS
+ SELECT run_at,
+    reform_id,
+    name,
+    stage,
+    applies_to,
+    target_days,
+    target_text,
+    baseline_days,
+    baseline_text,
+    start_date,
+    start_basis,
+    status,
+    recent_median_days,
+    recent_spans,
+    since_start_median_days,
+    since_start_spans,
+    source,
+    source_url,
+    window_start,
+    window_end,
+    note
+   FROM core.reform_scorecard
+  WITH NO DATA;
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1224,6 +1495,14 @@ ALTER TABLE ONLY core.projects
 
 
 --
+-- Name: reforms reforms_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.reforms
+    ADD CONSTRAINT reforms_pkey PRIMARY KEY (reform_id);
+
+
+--
 -- Name: source_catalog source_catalog_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -1305,10 +1584,38 @@ CREATE INDEX stage_spans_stage_idx ON core.stage_spans USING btree (stage);
 
 
 --
+-- Name: bottleneck_flags_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX bottleneck_flags_key ON mart.bottleneck_flags USING btree (stage);
+
+
+--
+-- Name: bottleneck_measures_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX bottleneck_measures_key ON mart.bottleneck_measures USING btree (stage, measure);
+
+
+--
 -- Name: district_progress_key; Type: INDEX; Schema: mart; Owner: -
 --
 
 CREATE UNIQUE INDEX district_progress_key ON mart.district_progress USING btree (community_district);
+
+
+--
+-- Name: forecast_backtest_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX forecast_backtest_key ON mart.forecast_backtest USING btree (as_of, scenario, fiscal_year, channel);
+
+
+--
+-- Name: forecast_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX forecast_key ON mart.forecast USING btree (scenario, fiscal_year, channel);
 
 
 --
@@ -1365,6 +1672,13 @@ CREATE UNIQUE INDEX ramp_key ON mart.ramp USING btree (fiscal_year);
 --
 
 CREATE UNIQUE INDEX reconciliation_key ON mart.reconciliation USING btree (indicator, COALESCE((fiscal_year)::integer, 0), COALESCE(report, ''::text));
+
+
+--
+-- Name: reform_scorecard_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX reform_scorecard_key ON mart.reform_scorecard USING btree (reform_id);
 
 
 --
@@ -1451,4 +1765,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('0002'),
     ('0003'),
     ('0004'),
-    ('0005');
+    ('0005'),
+    ('0006');

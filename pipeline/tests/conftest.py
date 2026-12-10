@@ -56,7 +56,8 @@ def conn(database_url):
             cur.execute(
                 "truncate core.link_reviews, core.stage_spans, core.milestones, "
                 "core.project_links, core.buildings, core.projects, core.lot_map, "
-                "core.new_building_jobs, core.reconciliation"
+                "core.new_building_jobs, core.reconciliation, core.forecast, "
+                "core.bottleneck_measures, core.bottleneck_flags, core.reform_scorecard"
             )
         connection.commit()
         yield connection

@@ -1,11 +1,14 @@
 import pytest
 
-from pipeline.cli import NOT_BUILT, main
+from pipeline.cli import STEPS, build_parser, main
 
 
-@pytest.mark.parametrize("step", sorted(NOT_BUILT))
-def test_unbuilt_steps_run(step):
-    assert main([step]) == 0
+def test_every_step_is_a_command():
+    parser = build_parser()
+    for step in STEPS:
+        assert (
+            parser.parse_args([step] if step not in ("ingest",) else [step, "--all"]).step == step
+        )
 
 
 def test_ingest_requires_scope():

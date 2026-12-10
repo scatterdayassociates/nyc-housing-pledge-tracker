@@ -253,3 +253,11 @@ manual_sources:
     name: "Real Estate Board of New York quarterly new building filings report"
     url: https://www.rebny.com/press-release/q1-2026-report-shows-increase-in-proposed-construction-activity-as-multifamily-unit-production-exceed-historical-averages/
     goes_to: "mart.fuel, entered by hand each quarter"
+  - key: speed_report
+    name: "Streamlining Procedures to Expedite Equitable Development report (May 2026)"
+    url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/speed_report_051326.pdf
+    goes_to: "seeds/published_benchmarks.csv and seeds/reforms.yaml"
+  - key: ballot_proposal_2_explainer
+    name: "New York City Votes explainer for 2025 ballot proposal 2"
+    url: https://www.nycvotes.org/whats-on-the-ballot/2025-general-election/2025-ballot-proposals/ballot-proposal-2/
+    goes_to: "seeds/published_benchmarks.csv and seeds/reforms.yaml"

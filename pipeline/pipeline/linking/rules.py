@@ -23,6 +23,7 @@ LANDUSE_BEFORE_YEARS = 12
 REVIEW_BEFORE_YEARS = 12
 LOTTERY_AFTER_YEARS = 5
 NAME_MATCH = 85
+SAME_BLOCK_NAME_MATCH = 90
 MAX_LOTS = 50  # applications touching more lots (area rezonings) are not linked by tax lot
 
 
@@ -254,6 +255,38 @@ def review_by_lot(
         ["project_id", "record_key"]
     )
     return _links(joined, "review_lot", "link_score", "base_bbl", "first_date")
+
+
+def review_same_block(
+    buildings: pd.DataFrame, reviews: pd.DataFrame, review_lots: pd.DataFrame
+) -> pd.DataFrame:
+    """A review led by the housing agency on the same tax block but another lot, first
+    milestone within 12 years before the start, whose name matches the project's name or
+    address at 90 or more. Lots are often merged or renumbered for a new building, so the lot
+    a review names can differ from the building's. Score 0.7: always queued for a reviewer,
+    never automatic (DECISIONS.md, December 10, 2026)."""
+    lot_counts = review_lots.groupby("ceqr").size()
+    small = review_lots[review_lots.ceqr.map(lot_counts) <= MAX_LOTS]
+    led = reviews[~reviews.ended & reviews.lead_agency.fillna("").str.contains(keys.HOUSING_AGENCY)]
+    lots = small.merge(led, on="ceqr").assign(block=lambda d: d.base_bbl.map(keys.block))
+    b = linkable(buildings).dropna(subset=["base_bbl"])
+    b = b.assign(block=b.base_bbl.map(keys.block)).dropna(subset=["block"])
+    joined = b.merge(lots.dropna(subset=["block"]), on="block", suffixes=("", "_r"))
+    joined = joined[joined.base_bbl != joined.base_bbl_r]
+    keep = [
+        within(f, s, REVIEW_BEFORE_YEARS, 0)
+        for f, s in zip(joined.first_date, joined.start_date, strict=True)
+    ]
+    joined = joined[keep].copy()
+    if joined.empty:
+        return _empty()
+    joined["name_score"] = [
+        max(name_score(n, r), name_score(a, r))
+        for n, a, r in zip(joined.name, joined.address, joined.name_r, strict=True)
+    ]
+    joined = joined[joined.name_score >= SAME_BLOCK_NAME_MATCH]
+    joined = joined.drop_duplicates(["project_id", "record_key"])
+    return _links(joined, "review_block", 0.7, "block", "first_date")
 
 
 # ---------------------------------------------------------------------------- lotteries

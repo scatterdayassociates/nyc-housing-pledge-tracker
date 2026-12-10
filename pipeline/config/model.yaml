@@ -1,0 +1,86 @@
+# Settings for `pipeline forecast`: bottleneck flag thresholds and forecast settings (build plan
+# section 8; DECISIONS.md, milestone 5). Tune them here, not in code. A change here changes the
+# method: record it in DECISIONS.md and say so on the method page.
+
+flags:
+  # Every measure uses the 12 months to the production data's last day
+  # (core.production_data_through()), so starts, known only through that day, never skew a flow.
+  window_months: 12
+  queue_lookback_months: 6
+  min_spans: 10                # fewer spans behind a measure: "not measured", never red
+  median_grades: [A, B]        # durations count only buildings and projects graded A or B
+  flow_ratio_red_below: 0.9    # homes leaving divided by homes entering
+  queue_growth_red_above: 0.15 # homes in stage now against 6 months earlier
+  stalled_share_red_above: 0.25
+  stalled_percentile: 0.8      # past the stage's 80th percentile with no new milestone
+  flag_when_red_at_least: 2
+  reform_min_spans: 10         # spans that entered after a reform's start, needed to judge it
+  # Populations for the flow ratio and queue trend (flow_population) and the stalled share
+  # (stalled_population): all, rezoning (rezoning path only), city_financed, or none. Some
+  # stages are seen only from the end: a project or building enters our data at its start or
+  # later, so its entries into earlier stages are invisible as they happen. Measuring flows
+  # there would look like an emptying queue. See DECISIONS.md, milestone 5, item 7.
+  stages:
+    precertification:
+      order: 1
+      median_every_project: true   # land use dates: candidates count, grades do not apply
+      benchmark: precertification_and_environmental_review
+      reform: precertification_six_months
+      flow_population: all
+      stalled_population: all
+    land_use_review:
+      order: 2
+      median_every_project: true   # land use dates: candidates count, grades do not apply
+      benchmark: formal_land_use_review
+      reform: fast_track_review
+      flow_population: all
+      stalled_population: all
+    predevelopment:
+      order: 3
+      benchmark: predevelopment_and_financing
+      flow_population: rezoning
+      stalled_population: rezoning
+    permitting:
+      order: 4
+      benchmark: permitting_before_construction
+      reform: permitting_five_months_shorter
+      flow_population: none
+      stalled_population: all
+    construction:
+      order: 5
+      benchmark: construction_after_permits
+      flow_population: city_financed
+      stalled_population: city_financed
+    lease_up:
+      order: 6
+      benchmark: lease_up_median
+      reform: lease_up_under_100_days
+      flow_population: all
+      stalled_population: all
+      # Decision 4: lease-up ends are estimated (finished plus 210 days) until at least 30
+      # lottery fills are observed. Estimated spans never count, so every measure here says
+      # "not measured" until then.
+      exclude_estimated: true
+      min_spans: 30
+
+forecast:
+  runs: 2000
+  seed: 20261210
+  scenarios: [as_is]           # launch scope: as_is only (DECISIONS.md, December 2, 2026)
+  last_fiscal_year: 2036
+  arrival_window_months: 24    # arrivals come at the pace of the 24 months before the as-of day
+  # Waiting times come from every project that entered a stage since this day: those that ended
+  # it and those still waiting (a survival curve). It replaces the build plan's 95th-percentile
+  # stall rule; see DECISIONS.md, milestone 5. No grade filter: grades judge building records
+  # (jobs and certificates), and these stages use land use, review and start dates.
+  cohort_since: 2014-01-01
+  sizes_started_since: 2014-01-01     # home counts drawn from projects started since this day
+  swing_since_fiscal_year: 2016       # year-to-year changes in starts, used to widen the band
+  channels:
+    city_financed:
+      rules: [city_financed_new]
+    required_share:
+      rules: [tax_incentive_421a_485x, inclusionary_housing, office_conversion_467m]
+  backtest:
+    as_of: 2024-06-30
+    check_years: [2025, 2026]

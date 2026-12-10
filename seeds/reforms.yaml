@@ -1,0 +1,98 @@
+# Reform targets tracked on the Reform scorecard (decision 9). Each target is a row of
+# published_benchmarks.csv (kind: target); its baseline is the current figure it improves on.
+#
+# Drafted by Claude Code on December 10, 2026 from the documents cited below. David checks.
+# start_date is left empty when the document gives no date on which the target takes effect;
+# start_basis says what the document does say. Never fill a date in by inference.
+#
+# applies_to: all, fast_track_districts (seeds/fast_track_districts.csv), publicly_financed.
+# is_tracked: false when none of our sources records the process the target covers.
+
+reforms:
+  - reform_id: precertification_six_months
+    name: "Pre-certification cut from about two years to six months"
+    stage: precertification
+    target_measure: precertification_target
+    baseline_measure: precertification_and_environmental_review
+    target_kind: cap
+    target_days: 180
+    applies_to: all
+    start_date: null
+    start_basis: >-
+      No start date published. The report says the city will "leverage anticipated changes by
+      the State to environmental review" to cut pre-certification "from 2 years down to 6 months
+      for most eligible projects".
+    is_tracked: true
+    source: "Streamlining Procedures to Expedite Equitable Development report (May 2026)"
+    source_url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/speed_report_051326.pdf
+    note: "For many zoning actions. Depends on State environmental review changes."
+
+  - reform_id: fast_track_review
+    name: "90-day public review in the 12 Fast Track districts"
+    stage: land_use_review
+    target_measure: fast_track_review
+    baseline_measure: formal_land_use_review
+    target_kind: cap
+    target_days: 90
+    applies_to: fast_track_districts
+    start_date: 2027-01-01
+    start_basis: >-
+      The announcement says "Beginning January 1, 2027, eligible rezoning proposals that create
+      affordable housing" in the 12 districts get the 90-day review.
+    is_tracked: true
+    source: "Mayor's Office Fast Track announcement (October 1, 2026)"
+    source_url: https://nyc.gov/mayors-office/news/2026/10/mamdani-administration-puts-12-neighborhoods-on-fast-track-for-a
+    note: "Applies to eligible rezoning proposals that create affordable housing."
+
+  - reform_id: board_of_standards_and_appeals_route
+    name: "Board of Standards and Appeals route for publicly financed homes"
+    stage: land_use_review
+    target_measure: board_of_standards_and_appeals_route
+    baseline_measure: formal_land_use_review
+    target_kind: cap
+    target_days: 90
+    applies_to: publicly_financed
+    start_date: null
+    start_basis: >-
+      No start date published. The explainer describes the route approved by voters in 2025: "a
+      60-day review by the local Community Board and a 30-day review by the BSA".
+    is_tracked: false
+    source: "New York City Votes ballot proposal 2 explainer"
+    source_url: https://www.nycvotes.org/whats-on-the-ballot/2025-general-election/2025-ballot-proposals/ballot-proposal-2/
+    note: "Our sources do not record applications to the Board of Standards and Appeals."
+
+  - reform_id: permitting_five_months_shorter
+    name: "Permitting about five months shorter for most new construction"
+    stage: permitting
+    target_measure: permitting_savings_target
+    baseline_measure: permitting_before_construction
+    target_kind: saving
+    saving_days: 150
+    applies_to: all
+    start_date: null
+    start_basis: >-
+      No start date published. The report lists "Shortening permitting timelines for most new
+      construction projects by five months" among its proposed reforms, against approvals that
+      take "16 months on average".
+    is_tracked: true
+    source: "Streamlining Procedures to Expedite Equitable Development report (May 2026)"
+    source_url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/speed_report_051326.pdf
+    note: "Target derived as the published 480 days less 150."
+
+  - reform_id: lease_up_under_100_days
+    name: "Lease-up under 100 days"
+    stage: lease_up
+    target_measure: lease_up_target
+    baseline_measure: lease_up_median
+    target_kind: cap
+    target_days: 100
+    applies_to: all
+    start_date: null
+    start_basis: >-
+      No start date published. The report says longer-term changes will "cut the median
+      lease-up time down from 210 days to fewer than 100 days"; its interim lottery changes are
+      to be "implemented by the end of 2026".
+    is_tracked: true
+    source: "Streamlining Procedures to Expedite Equitable Development report (May 2026)"
+    source_url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/speed_report_051326.pdf
+    note: "Measured only on observed lottery fill dates, none of which are recorded yet."

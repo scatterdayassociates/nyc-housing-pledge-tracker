@@ -53,6 +53,7 @@ def test_seed_tables_match_files_exactly(conn):
         ("targets", seeds.targets_rows),
         ("official_indicators", seeds.official_indicators_rows),
         ("published_benchmarks", seeds.published_benchmarks_rows),
+        ("reforms", seeds.reforms_rows),
         ("source_catalog", seeds.source_catalog_rows),
     ]:
         assert _normalize(_table(conn, name)) == _normalize(builder()), name
@@ -161,3 +162,26 @@ def test_reloading_seeds_keeps_the_counting_rules_projects_use(conn, tmp_path):
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         seeds.load_seeds(conn, copy)
     conn.rollback()
+
+
+def test_reforms_name_existing_benchmarks_and_never_guess_a_start_date():
+    data = yaml.safe_load((SEEDS_DIR / "reforms.yaml").read_text())["reforms"]
+    with (SEEDS_DIR / "published_benchmarks.csv").open() as f:
+        benchmarks = {r["measure"]: r for r in csv.DictReader(f)}
+    stages = {"precertification", "land_use_review", "predevelopment", "permitting",
+              "construction", "lease_up"}  # fmt: skip
+    assert len(data) == 5
+    for r in data:
+        assert r["stage"] in stages, r["reform_id"]
+        assert benchmarks[r["target_measure"]]["kind"] == "target", r["reform_id"]
+        assert benchmarks[r["baseline_measure"]]["kind"] == "current", r["reform_id"]
+        assert r["applies_to"] in ("all", "fast_track_districts", "publicly_financed")
+        assert r["target_kind"] in ("cap", "saving")
+        # A cap gives its days; a saving gives what it takes off the baseline.
+        assert (r.get("target_days") is not None) == (r["target_kind"] == "cap"), r["reform_id"]
+        assert (r.get("saving_days") is not None) == (r["target_kind"] == "saving"), r["reform_id"]
+        assert r["source_url"].startswith("https://"), r["reform_id"]
+        # Every start date, or its absence, is explained from the document.
+        assert r["start_basis"].strip(), r["reform_id"]
+        if r["start_date"] is None:
+            assert r["start_basis"].startswith("No start date published"), r["reform_id"]

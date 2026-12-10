@@ -165,6 +165,18 @@ def address_key(borough, house_number, street) -> str | None:
     return f"{b}|{h}|{s}"
 
 
+# The housing agency or the Housing Development Corporation, as an applicant or lead agency.
+HOUSING_AGENCY = re.compile(
+    r"\bHPD\b|HOUSING PRESERVATION|\bHDC\b|HOUSING DEVELOPMENT CORPORATION", re.I
+)
+
+
+def block(bbl) -> str | None:
+    """Borough and tax block: the first six digits of a ten-digit tax lot."""
+    text = str(bbl or "")
+    return text[:6] if len(text) == 10 and text.isdigit() else None
+
+
 _NAME_NOISE = re.compile(
     r"\b(HDFC|H D F C|LLC|L L C|INC|LP|L P|CORP|CO|ASSOCIATES|HOUSING DEVELOPMENT FUND CORPORATION"
     r"|APARTMENTS|APTS|THE)\b"

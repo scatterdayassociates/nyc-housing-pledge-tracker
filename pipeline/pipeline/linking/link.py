@@ -27,6 +27,7 @@ BUILDING_COLUMNS = [
     "house_number", "street_name", "address_key", "quality_grade", "grade_reason",
 ]  # fmt: skip
 STORED_LINK_COLUMNS = [*rules.LINK_COLUMNS, "status", "superseded_by_review"]
+STORED_PROJECT_COLUMNS = [*PROJECT_COLUMNS, "visible_on"]
 
 
 @dataclass
@@ -72,6 +73,7 @@ def build(src: sources.Sources, reviews: pd.DataFrame) -> LinkResult:
     found.append(rules.landuse_by_lot(buildings, src.landuse, src.landuse_lots))
     found.append(rules.review_by_number(src.landuse, src.reviews, scoring.accepted(status(found))))
     found.append(rules.review_by_lot(buildings, src.reviews, src.review_lots))
+    found.append(rules.review_same_block(buildings, src.reviews, src.review_lots))
     found.append(rules.lottery(buildings, src.lottery_buildings))
     # Records with a live link (automatic, accepted or waiting for review) are not candidates.
     hpd_status = status(found)
@@ -140,6 +142,9 @@ def build(src: sources.Sources, reviews: pd.DataFrame) -> LinkResult:
     projects = projects.drop_duplicates("project_id").sort_values("project_id")
     links = links[links.project_id.isin(set(projects.project_id))]
     links = links.sort_values(scoring.KEY).reset_index(drop=True)
+    projects["visible_on"] = projects.project_id.map(
+        derive.visible_on(links, src.landuse, src.reviews, projects.set_index("project_id").channel)
+    )
     return LinkResult(projects, buildings, links, grades, src)
 
 
@@ -201,7 +206,7 @@ def write(conn: psycopg.Connection, result: LinkResult) -> None:
             cur.execute(f"delete from {table}")
         _copy(cur, "core.lot_map", result.sources.lot_map, ["bbl", "base_bbl", "source"])
         _copy(cur, "core.new_building_jobs", new_building_jobs(result.sources.jobs), JOB_COLUMNS)
-        _copy(cur, "core.projects", result.projects, PROJECT_COLUMNS)
+        _copy(cur, "core.projects", result.projects, STORED_PROJECT_COLUMNS)
         _copy(cur, "core.buildings", result.buildings, BUILDING_COLUMNS)
         _copy(cur, "core.project_links", result.links, STORED_LINK_COLUMNS)
 

@@ -13,9 +13,7 @@ from pipeline.linking.sources import CERTIFICATE_DATASETS, JOB_DATASETS
 
 GRADE_ORDER = {"A": 0, "B": 1, "C": 2}
 CANDIDATE_SINCE = date(2014, 1, 1)
-HOUSING_AGENCY = re.compile(
-    r"\bHPD\b|HOUSING PRESERVATION|\bHDC\b|HOUSING DEVELOPMENT CORPORATION", re.I
-)
+HOUSING_AGENCY = keys.HOUSING_AGENCY
 # Words and housing agency program codes that mark preservation rather than new homes.
 PRESERVATION = re.compile(
     r"REHAB|PRESERV|RENOVAT|MODERNIZ|\b(PPP|GHPP|HPO|LIHTC|PLP|ANCP|MOD)\b", re.I
@@ -159,10 +157,63 @@ def _is_rehab(*texts) -> bool:
     return any(PRESERVATION.search(str(t)) for t in texts if isinstance(t, str))
 
 
+def qualifying_landuse(landuse: pd.DataFrame, include_inclusionary: bool = True) -> pd.Series:
+    """Land use applications the candidate rule watches (decision 1): filed by the housing
+    agency or the Housing Development Corporation, led by the housing agency, or flagged for
+    inclusionary housing."""
+    agency = landuse.applicant.fillna("").str.contains(HOUSING_AGENCY) | landuse.lead_agency.eq(
+        "HPD"
+    )
+    return (agency | landuse.mih.astype(bool)) if include_inclusionary else agency
+
+
+def qualifying_reviews(reviews: pd.DataFrame) -> pd.Series:
+    """Environmental reviews the candidate rule watches: led by the housing agency."""
+    return reviews.lead_agency.fillna("").str.contains(HOUSING_AGENCY)
+
+
+def visible_on(
+    links: pd.DataFrame,
+    landuse: pd.DataFrame,
+    reviews: pd.DataFrame,
+    channel_by_project: pd.Series | None = None,
+) -> pd.Series:
+    """The first day each project could be seen as a candidate of its own channel before it
+    started: the earliest date of an accepted link (automatic or accepted by a reviewer) to a
+    land use application or environmental review that the candidate rule watches. A
+    city-financed project counts only records tied to the housing agency (filed by it or the
+    Housing Development Corporation, or led by it): a private application flagged for
+    inclusionary housing makes a required-share candidate, so a city-financed project seen
+    only through one could not have been counted as city-financed before it started. The
+    forecast counts a project as arriving here; a project with no such record arrives at its
+    start. Indexed by project_id."""
+
+    def keys(frame: pd.DataFrame, mask: pd.Series) -> set:
+        return set(zip(frame.dataset_key[mask], frame.record_key[mask], strict=True))
+
+    led = keys(reviews, qualifying_reviews(reviews))
+    agency = keys(landuse, qualifying_landuse(landuse, include_inclusionary=False)) | led
+    watched = keys(landuse, qualifying_landuse(landuse)) | led
+    ok = links[links.status.isin(["auto", "accepted"])].dropna(subset=["source_date"])
+    is_city = (
+        ok.project_id.map(channel_by_project).eq("city_financed")
+        if channel_by_project is not None
+        else pd.Series(False, index=ok.index)
+    )
+    keep = [
+        (d, r) in (agency if city else watched)
+        for d, r, city in zip(ok.dataset_key, ok.record_key, is_city, strict=True)
+    ]
+    dated = ok[keep]
+    if dated.empty:
+        return pd.Series(dtype=object, name="visible_on")
+    return dated.groupby("project_id").source_date.min().rename("visible_on")
+
+
 def landuse_candidates(landuse: pd.DataFrame, linked_records: set[str]) -> pd.DataFrame:
     """Land use applications by the housing agency or Housing Development Corporation, or
     flagged for inclusionary housing, not linked to a housing agency project (decision 1)."""
-    housing_agency = landuse.applicant.str.contains(HOUSING_AGENCY) | landuse.lead_agency.eq("HPD")
+    housing_agency = qualifying_landuse(landuse, include_inclusionary=False)
     latest = landuse[["filed", "certified", "approved", "completed"]].apply(
         lambda r: max((d for d in r if _present(d)), default=None), axis=1
     )
@@ -203,7 +254,7 @@ def landuse_candidates(landuse: pd.DataFrame, linked_records: set[str]) -> pd.Da
 def review_candidates(reviews: pd.DataFrame, linked_records: set[str]) -> pd.DataFrame:
     """Environmental reviews led by the housing agency with no accepted link to any project."""
     keep = (
-        reviews.lead_agency.str.contains(HOUSING_AGENCY)
+        qualifying_reviews(reviews)
         & ~reviews.ended
         & ~reviews.record_key.isin(linked_records)
         & reviews.first_date.map(lambda d: _present(d) and d >= CANDIDATE_SINCE)

@@ -183,6 +183,24 @@ def published_benchmarks_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
     ]
 
 
+REFORM_COLUMNS = (
+    "reform_id", "name", "stage", "target_measure", "baseline_measure", "target_days",
+    "saving_days", "target_kind", "applies_to", "start_date", "start_basis", "is_tracked",
+    "source", "source_url", "note",
+)  # fmt: skip
+
+
+def reforms_rows(seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
+    """One row per reform in reforms.yaml (decision 9)."""
+    data = yaml.safe_load((seeds_dir / "reforms.yaml").read_text())
+    rows = []
+    for reform in data["reforms"]:
+        values = {**reform}
+        values["start_basis"] = " ".join(str(reform["start_basis"]).split())
+        rows.append(tuple(values.get(column) for column in REFORM_COLUMNS))
+    return rows
+
+
 def is_community_district(code: int) -> bool:
     borough, number = divmod(code, 100)
     return borough in DISTRICTS_PER_BOROUGH and 1 <= number <= DISTRICTS_PER_BOROUGH[borough]
@@ -249,6 +267,7 @@ TABLES = {
         "core.districts",
         "community_district, borough, name, fast_track, target_total_2030, target_affordable_2030",
     ),
+    "reforms": ("core.reforms", ", ".join(REFORM_COLUMNS)),
     "source_catalog": (
         "core.source_catalog",
         "source_key, kind, name, publisher, identifier, url, goes_to",
@@ -262,10 +281,12 @@ SEED_FILES = {
     "official_indicators": "official_indicators.csv",
     "published_benchmarks": "published_benchmarks.csv",
     "districts": "fast_track_districts.csv",
+    "reforms": "reforms.yaml",
 }
 SEED_NAMES = {
     "counting_rules": "Counting rules, checked by hand from published program rules",
     "published_benchmarks": "Published stage times, checked by hand from each cited report",
+    "reforms": "Reform targets and start dates, drafted from each cited document",
 }
 
 
@@ -342,6 +363,7 @@ def load_seeds(conn: psycopg.Connection, seeds_dir: Path = SEEDS_DIR) -> dict[st
         "districts": _replace_table(
             conn, "districts", districts_rows(boundary_codes(conn), seeds_dir)
         ),
+        "reforms": _replace_table(conn, "reforms", reforms_rows(seeds_dir)),
         "source_catalog": _replace_table(conn, "source_catalog", source_catalog_rows(seeds_dir)),
     }
     conn.commit()

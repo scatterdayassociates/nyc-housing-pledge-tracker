@@ -62,7 +62,7 @@ uv run --project pipeline pipeline review            # queue to a spreadsheet; -
 uv run --project pipeline pipeline stages
 uv run --project pipeline pipeline reconcile         # stops the run when totals miss the official ones
 uv run --project pipeline pipeline marts             # refuses unless the last reconcile passed
-uv run --project pipeline pipeline forecast
+uv run --project pipeline pipeline forecast          # forecast to Fiscal Year 2036, back-test, bottleneck flags, reform scorecard
 uv run --project pipeline pytest
 pnpm --dir web dev
 ```

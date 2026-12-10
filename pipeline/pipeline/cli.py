@@ -11,9 +11,8 @@ STEPS = {
     "stages": "Derive milestones and stage spans.",
     "reconcile": "Compare started totals with the Mayor's Management Report (runs on core).",
     "marts": "Refresh the materialized views the web app reads.",
-    "forecast": "Run the forecast simulations.",
+    "forecast": "Forecast homes started to Fiscal Year 2036, flag bottlenecks, score reforms.",
 }
-NOT_BUILT = {"forecast"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -187,6 +186,34 @@ def run_marts() -> int:
     return 0
 
 
+def run_forecast() -> int:
+    from datetime import date
+
+    from pipeline.db import connect
+    from pipeline.marts import NotReconciled
+    from pipeline.model import forecast_run
+    from pipeline.settings import load_settings
+
+    settings = load_settings()
+    config = forecast_run.load_config()
+    today = date.today()
+    with connect(settings.database_url) as conn:
+        try:
+            result, data = forecast_run.run(conn, config, today)
+        except NotReconciled as exc:
+            print(f"forecast not run: {exc}", file=sys.stderr)
+            return 1
+    text = forecast_run.markdown(result, data, config, today)
+    path = settings.repo_root / REPORTS_DIR / "forecast.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(text)
+    print(f"wrote {path.relative_to(settings.repo_root)}")
+    if not result.backtest_passed:
+        print("warning: the back-test missed; see the report", file=sys.stderr)
+    return 0
+
+
 def run_review(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -227,7 +254,9 @@ def main(argv: list[str] | None = None) -> int:
         return run_reconcile()
     if args.step == "marts":
         return run_marts()
-    print(f"pipeline {args.step}: not built yet")
+    if args.step == "forecast":
+        return run_forecast()
+    raise AssertionError(args.step)  # argparse accepts only the steps above
     return 0
 
 
