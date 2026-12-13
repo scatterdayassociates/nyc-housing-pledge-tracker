@@ -132,3 +132,12 @@ def test_forecast_writes_its_tables_and_refreshes_one_row_per_grain(conn):
     numbers = ["p10", "p50", "p90", "cumulative_p50", "pipeline_p50", "arrivals_p50"]
     assert [[r[k] for k in numbers] for r in again] == [[r[k] for k in numbers] for r in live]
     assert conn.execute("select count(*) from core.forecast").fetchone()[0] == 36
+
+
+def test_clean_keeps_the_run_time_and_dates():
+    """The run time keeps its time of day; plain timestamps stay calendar dates."""
+    from datetime import UTC, datetime
+
+    moment = pd.Timestamp(datetime(2026, 12, 13, 16, 45, tzinfo=UTC))
+    assert forecast_run._clean(moment) == datetime(2026, 12, 13, 16, 45, tzinfo=UTC)
+    assert forecast_run._clean(pd.Timestamp("2026-06-30")) == date(2026, 6, 30)

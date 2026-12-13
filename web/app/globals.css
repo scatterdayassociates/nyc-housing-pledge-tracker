@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
+/*
+  Colors, from the data-visualization palette (validated December 13, 2026):
+  one hue per channel, a gray for the years before the pledge, recessive chrome.
+  Orange is just under 3 to 1 against white, so every orange mark also carries a text label
+  or sits beside a "Show the numbers" table.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --surface: #ffffff;
+  --page: #f9f9f9;
+  --ink: #191919;
+  --ink-2: #5c5c5c;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --city: #257de0;
+  --city-wash: #d9e8fb;
+  --required: #f47230;
+  --required-wash: #fde3d6;
+  --before: #8f8f8f;
+  --before-wash: #e4e4e4;
+  --accent-ink: #1757ac;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-axis: var(--axis);
+  --color-city: var(--city);
+  --color-city-wash: var(--city-wash);
+  --color-required: var(--required);
+  --color-required-wash: var(--required-wash);
+  --color-before: var(--before);
+  --color-before-wash: var(--before-wash);
+  --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+  }
+  a {
+    color: var(--accent-ink);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Estimated and best-guess values: the channel's lighter wash with 45-degree lines. */
+.hatch-city {
+  background: repeating-linear-gradient(45deg, var(--city) 0 2px, var(--city-wash) 2px 6px);
+}
+.hatch-required {
+  background: repeating-linear-gradient(45deg, var(--required) 0 2px, var(--required-wash) 2px 6px);
+}
+.hatch-before {
+  background: repeating-linear-gradient(45deg, var(--before) 0 2px, var(--before-wash) 2px 6px);
+}
+
+/* Definitions open as a small card in the middle of the screen. */
+.definition-card {
+  margin: auto;
+  max-width: min(24rem, calc(100vw - 2rem));
+  border: 1px solid var(--axis);
+  border-radius: 0.5rem;
+  padding: 1rem 1.125rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.15);
+}
+.definition-card::backdrop {
+  background: rgb(0 0 0 / 0.2);
+}
+
+/* Charts drawn by Observable Plot inherit the page's type and colors. */
+.plot-frame svg {
+  font-family: inherit;
+  font-size: 12px;
+  overflow: visible;
+}
+.plot-frame [aria-label="tip"] {
+  font-size: 13px;
 }

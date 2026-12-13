@@ -13,7 +13,8 @@ export function db(): postgres.Sql {
       throw new Error("DATABASE_URL_READONLY is not set. Copy .env.example to .env in the repository root.");
     }
     // prepare: false because Neon's pooled connection string runs through a transaction pooler.
-    client = postgres(url, { max: 5, prepare: false });
+    // Column names arrive in camelCase (data_through -> dataThrough).
+    client = postgres(url, { max: 5, prepare: false, transform: postgres.camel });
   }
   return client;
 }

@@ -267,7 +267,9 @@ def _clean(value):
     if isinstance(value, list | tuple):
         return list(value)
     if isinstance(value, pd.Timestamp):
-        return value.date()
+        # A time-zone-aware timestamp is a moment (the run time); keep it whole.
+        # A plain one holds a calendar date, such as the data's as-of date.
+        return value.to_pydatetime() if value.tzinfo is not None else value.date()
     if isinstance(value, np.integer):
         return int(value)
     if isinstance(value, np.floating):
