@@ -1,8 +1,11 @@
-// Every chart sits in one of these: a title, the chart, a "Show the numbers" table with the same
-// data, and the source with its as-of date. Nothing on the page depends on the chart alone.
+// Every chart sits in one of these: a title, a one-line takeaway, the chart and a short source
+// line on screen; notes, the numbers behind the chart and the full citation in a tray. Nothing on
+// the page depends on the chart alone.
 
 import type { ReactNode } from "react";
-import { SourceLine, type SourceInfo } from "@/components/SourceLine";
+import { Card, type Accent } from "@/components/Card";
+import { SourceLine, SourceNote, type SourceInfo } from "@/components/SourceLine";
+import { Tray } from "@/components/Tray";
 
 export type FigureTable = { columns: string[]; rows: string[][] };
 
@@ -15,6 +18,8 @@ export function Figure({
   table,
   source,
   asOf,
+  asOfShort,
+  accent = "brand",
 }: {
   title: string;
   intro?: ReactNode;
@@ -24,19 +29,21 @@ export function Figure({
   table: FigureTable;
   source: SourceInfo | SourceInfo[];
   asOf: string;
+  asOfShort: string;
+  accent?: Accent;
 }) {
   return (
-    <figure className="flex flex-col gap-3 rounded-lg border border-grid bg-surface p-4 sm:p-6">
+    <Card as="figure" accent={accent} className="flex min-w-0 flex-col gap-3 p-4 sm:p-6">
       <figcaption className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">{title}</h2>
-        {intro && <div className="text-sm leading-relaxed sm:text-base">{intro}</div>}
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {intro && <div className="text-sm leading-relaxed text-ink sm:text-base">{intro}</div>}
         {legend && <div className="text-xs text-ink-2">{legend}</div>}
       </figcaption>
       {children}
-      {notes && <div className="text-sm leading-relaxed text-ink-2">{notes}</div>}
-      <details className="group text-sm">
-        <summary className="cursor-pointer py-1 font-medium text-accent-ink">Show the numbers</summary>
-        <div className="mt-2 overflow-x-auto">
+      <SourceNote source={source} asOf={asOfShort} />
+      <Tray label="Notes and numbers">
+        {notes && <div className="text-ink-2">{notes}</div>}
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left tabular-nums">
             <thead>
               <tr>
@@ -60,9 +67,9 @@ export function Figure({
             </tbody>
           </table>
         </div>
-      </details>
-      <SourceLine source={source} asOf={asOf} />
-    </figure>
+        <SourceLine source={source} asOf={asOf} />
+      </Tray>
+    </Card>
   );
 }
 

@@ -264,6 +264,82 @@ export async function getPipeline(): Promise<{ rows: PipelineRow[]; asOf: string
   return { rows: list, asOf: list[0]?.asOf ?? null };
 }
 
+// ---------------------------------------------------------------- activity in a period
+
+export type PeriodActivity = {
+  finishedHomes: number;
+  finishedBuildings: number;
+  lotteryHomes: number;
+  lotteryBuildings: number;
+  approvedHomes: number;
+  approvedProjects: number;
+  approvedEstimated: boolean;
+  newHomes: number;
+  newProjects: number;
+  newEstimated: boolean;
+};
+
+/**
+ * What the daily and monthly sources recorded between two dates: homes finished, homes opened for
+ * lottery applications, and homes in projects not yet started that were approved in land use
+ * review or first appeared in public records. None of these is a start.
+ */
+export async function getPeriodActivity(first: string, last: string): Promise<PeriodActivity> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<PeriodActivity[]>`
+    with m as (
+      select * from mart.project_timeline
+      where kind = 'milestone' and not is_estimated
+        and starts_on between ${first}::date and ${last}::date
+    )
+    select
+      coalesce(sum(building_homes) filter (where item = 'finished'), 0)::int as finished_homes,
+      count(*) filter (where item = 'finished')::int as finished_buildings,
+      coalesce(sum(building_homes) filter (where item = 'lottery_opened'), 0)::int as lottery_homes,
+      count(*) filter (where item = 'lottery_opened')::int as lottery_buildings,
+      coalesce(sum(project_homes) filter (where item = 'landuse_approved' and is_candidate), 0)::int as approved_homes,
+      count(*) filter (where item = 'landuse_approved' and is_candidate)::int as approved_projects,
+      coalesce(bool_or(homes_are_estimated) filter (where item = 'landuse_approved' and is_candidate), false) as approved_estimated,
+      coalesce(sum(project_homes) filter (where item = 'first_public_trace' and is_candidate), 0)::int as new_homes,
+      count(*) filter (where item = 'first_public_trace' and is_candidate)::int as new_projects,
+      coalesce(bool_or(homes_are_estimated) filter (where item = 'first_public_trace' and is_candidate), false) as new_estimated
+    from m`;
+  return plain(rows)[0];
+}
+
+// ---------------------------------------------------------------- stage benchmarks
+
+export type StageBenchmark = { closedSpans: number; buildings: number; medianDays: number | null; p80Days: number | null };
+
+/** Past waiting times for one stage, path and kind of project, from closed spans. */
+export async function getStageBenchmark(stage: string, path = "all", projectType = "all"): Promise<StageBenchmark | null> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<StageBenchmark[]>`
+    select closed_spans::int as closed_spans, buildings::int as buildings,
+      median_days::float8 as median_days, p80_days::float8 as p80_days
+    from mart.stage_benchmarks
+    where stage = ${stage} and path = ${path} and project_type = ${projectType}`;
+  return plain(rows)[0] ?? null;
+}
+
+// ---------------------------------------------------------------- reconciliation
+
+/** The newest fiscal year whose total homes started has an official figure to check against. */
+export async function getLatestOfficialFiscalYear(): Promise<number | null> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<{ fiscalYear: number | null }[]>`
+    select max(fiscal_year)::int as fiscal_year
+    from mart.reconciliation
+    where indicator = 'total_affordable_starts' and official is not null`;
+  return plain(rows)[0]?.fiscalYear ?? null;
+}
+
 // ---------------------------------------------------------------- counting rules
 
 export type CountingRule = {

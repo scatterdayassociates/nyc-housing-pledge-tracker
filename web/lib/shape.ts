@@ -318,3 +318,38 @@ export function swimlaneDomain(groups: SwimGroup[]): [string, string] | null {
   const lastYear = Number(dates[dates.length - 1].slice(0, 4));
   return [`${firstYear}-01-01`, `${lastYear + 1}-01-01`];
 }
+
+// ---------------------------------------------------------------- release timing
+
+/** An ISO date (YYYY-MM-DD) moved by a number of days, in calendar terms with no time zone. */
+export function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * When a quarterly dataset's next release should arrive, judged by its last one: the next release
+ * covers the quarter after the one the data reach now, and comes the same number of days after
+ * that quarter ends as the last release did.
+ */
+export function nextQuarterlyRelease(
+  dataThrough: string | null | undefined,
+  publishedOn: string | null | undefined,
+): { coversThrough: string; expectedOn: string; lagDays: number } | null {
+  if (!dataThrough || !publishedOn) return null;
+  const [y, m] = dataThrough.slice(0, 10).split("-").map(Number);
+  // Day 0 of a month is the last day of the month before it: the end of the next quarter.
+  const coversThrough = new Date(Date.UTC(y, m + 3, 0)).toISOString().slice(0, 10);
+  const lagDays = Math.round((Date.parse(publishedOn.slice(0, 10)) - Date.parse(dataThrough.slice(0, 10))) / 86_400_000);
+  if (lagDays < 0) return null;
+  return { coversThrough, expectedOn: addDays(coversThrough, lagDays), lagDays };
+}
+
+/**
+ * Deadlines for the Mayor's Management Report covering a fiscal year, set by Section 12 of the
+ * City Charter (seeds/datasets.yaml, city_charter_report_deadlines): the preliminary report by
+ * January 30 within the fiscal year, the full report by September 17 after it ends.
+ */
+export function managementReportDeadlines(fy: number): { preliminary: string; full: string } {
+  return { preliminary: `${fy}-01-30`, full: `${fy}-09-17` };
+}

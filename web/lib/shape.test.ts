@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   axisPosition,
   fanSeries,
+  managementReportDeadlines,
   miniTimeline,
+  nextQuarterlyRelease,
   pageCount,
   parseProjectFilters,
   pipelineStages,
@@ -179,5 +182,33 @@ describe("timelines", () => {
     expect(groups[1].spans.map((s) => s.lane)).toEqual(["construction", "lease_up"]);
     expect(groups[1].spans[1]).toMatchObject({ end: "2026-12-13", open: true, estimated: true });
     expect(swimlaneDomain(groups)).toEqual(["2018-01-01", "2027-01-01"]);
+  });
+});
+
+describe("release timing", () => {
+  it("moves dates by calendar days", () => {
+    expect(addDays("2026-07-01", 874)).toBe("2028-11-21");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+
+  it("expects the next quarter at the last release's pace", () => {
+    // Data through June 30, 2026 were published September 30, 2026: 92 days later.
+    expect(nextQuarterlyRelease("2026-06-30", "2026-09-30")).toEqual({
+      coversThrough: "2026-09-30",
+      expectedOn: "2026-12-31",
+      lagDays: 92,
+    });
+    expect(nextQuarterlyRelease("2026-12-31", "2027-03-15")?.coversThrough).toBe("2027-03-31");
+  });
+
+  it("gives nothing without both dates", () => {
+    expect(nextQuarterlyRelease(null, "2026-09-30")).toBeNull();
+    expect(nextQuarterlyRelease("2026-06-30", undefined)).toBeNull();
+  });
+});
+
+describe("management report deadlines", () => {
+  it("puts the preliminary report in January and the full report in the September after the year", () => {
+    expect(managementReportDeadlines(2027)).toEqual({ preliminary: "2027-01-30", full: "2027-09-17" });
   });
 });

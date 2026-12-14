@@ -56,6 +56,11 @@ export function fiscalYearLabel(fy: number): string {
   return `Fiscal Year ${fy}`;
 }
 
+/** (2027, 1) -> "Fiscal Year 2027, first quarter". */
+export function fiscalQuarterLabel(fy: number, quarter: 1 | 2 | 3 | 4): string {
+  return `Fiscal Year ${fy}, ${["first", "second", "third", "fourth"][quarter - 1]} quarter`;
+}
+
 /** (2028, 2030) -> "Fiscal Years 2028 to 2030". */
 export function fiscalYearsLabel(first: number, last: number): string {
   return first === last ? fiscalYearLabel(first) : `Fiscal Years ${first} to ${last}`;

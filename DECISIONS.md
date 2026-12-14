@@ -203,3 +203,47 @@ Applied to the 494 links queued by milestone 2. They stand for every later revie
    - The forecast range on the Scoreboard against `mart.forecast`.
    - Apex Place (`hpd-63777`) against its source rows: 442 homes in 3 buildings (183, 144 and 115), started June 26, 2019. The first certificates of occupancy come before the agency's completion date of January 30, 2023, so "finished" uses them.
    - Every screen at 1,280 and 390 pixels wide: no sideways scrolling. Definitions and the project filters work from the keyboard.
+
+## Look, title and the Methodology and Sources page (decided December 13, 2026, after milestone 6)
+
+1. **A more executive look, at David's request.**
+   - Stronger colors: a navy header, a deep blue brand color, and four accent colors for the goal tiles (violet, aqua, deep blue, magenta). The channel colors keep their validated values.
+   - Wider pages: content runs to 1,600 pixels wide (`web/lib/layout.ts`).
+   - Each card has a 4-pixel colored edge on its left side (`web/components/Card.tsx`).
+   - The font is Inter, loaded through Next.js, in place of the system serif.
+   - Text that isn't essential sits in a "Details" tray inside each card (`web/components/Tray.tsx`). Every card keeps a short source and as-of line in view; the full citation with its links moves into the tray.
+2. **New title: "New York City Affordable Housing Production Tracker"** (`web/lib/site.ts`). The Scoreboard opens with a short description of Block by Block: announced May 26, 2026; 200,000 new and 200,000 preserved homes over 10 years; a proposed 22 billion dollars of housing capital over five years. It links to the Mayor's Office announcement, which is now listed in `seeds/datasets.yaml` under `manual_sources` (`block_by_block_announcement`).
+3. **"How We Count" is now "Methodology and Sources," at `/methodology`.** David asked for "Methodology & Sources". The site's writing rules spell out symbols, so the ampersand is written as "and". `/how-we-count` redirects permanently to the new address.
+4. **The page adds three sections above the counting rules:** what the tracker measures (two paragraphs on scope), sources and how we measure (three paragraphs), and when the missing data arrives (a table). The detailed notes in `docs/method-notes.md` join this page in milestone 7, in place of a separate method page.
+5. **When missing data arrives is worked out from published schedules, not guessed.**
+   - Each dataset's update frequency was read on December 13, 2026 from its New York City Open Data page: the housing agency's production data, quarterly; Zoning Application Portal and Housing Connect lotteries, monthly; Department of Buildings filings and certificates of occupancy, daily; the Housing Database, every 6 months; environmental reviews, as needed. `SCHEDULE_CHECKED_ON` in `web/lib/site.ts` records the date.
+   - The next production release is projected by `nextQuarterlyRelease` in `web/lib/shape.ts` (tested): the next quarter, published the same number of days after the quarter ends as the last release. The data through June 30, 2026 came out September 30, 2026, 92 days later, so starts through September 30, 2026 are expected around December 31, 2026.
+   - Homes for formerly homeless households: by January 30, 2027, the City Charter's deadline for the Preliminary Mayor's Management Report, and the full count for Fiscal Year 2027 by September 17, 2027 (decision 8).
+   - Finished homes: the earliest is the pledge's first day plus the median start-to-finished time from `mart.stage_benchmarks` (874 days across 3,059 buildings on December 13, 2026), so from about November 2028.
+   - Occupied dates: no fixed date. They stay estimated until 30 lottery fills have been observed (milestone 5, decision 4).
+   - Each row shows only while its figure is still missing. The first three rows go when the production data reaches past June 30, 2026. The official-check row goes once `mart.reconciliation` holds an official Fiscal Year 2027 total.
+6. **The Scoreboard leads with the first quarter the production data doesn't cover yet,** at David's request. A live check on December 13, 2026 found both production datasets last updated September 30, 2026, with no start dated on or after July 1, 2026. So the headline now shows:
+   - Fiscal Year 2027, first quarter (July 1 to September 30, 2026);
+   - the date its starts are expected: December 31, 2026, from `nextQuarterlyRelease`;
+   - the year's published target (14,000) and its forecast range.
+
+   The Fiscal Year 2026 figure, from the year before the pledge, moves into the headline's tray. Once the data reaches past July 1, 2026, the headline shows homes started and pace, as before. `fiscalQuarter` and `fiscalQuarterDays` sit in `web/lib/fiscal-year.ts` beside the fiscal-year helper, with tests.
+7. **Beside the headline, what the daily and monthly sources recorded in that quarter.** `getPeriodActivity` reads these from `mart.project_timeline`:
+   - homes finished: 2,299 in 48 buildings;
+   - homes opened for lottery applications: 1,302 in 43 buildings;
+   - homes approved in land use review: 1,821 in 9 projects not yet started, some estimated;
+   - homes in projects seen for the first time: 496 in 5 projects, estimated.
+
+   None of these is a start, and the card says so. The quarter shown is always the one after the production data's last day, so it moves forward with each release.
+8. **Order and expected dates.** The Scoreboard runs: the headline row, then the two charts, then the cards still waiting for data (progress, deeply affordable, formerly homeless, preserved, down payment assistance). Each waiting card's tray opens with its expected date:
+   - December 31, 2026 for figures from the production data. This date is projected; the agency publishes no fixed date.
+   - By January 30, 2027 for homes for formerly homeless households: the City Charter's deadline for the preliminary report. The full year is due by September 17, 2027.
+
+   The two deadlines are cited to the Comptroller's report page (`city_charter_report_deadlines` in `seeds/datasets.yaml`); the city's own Charter page returned "not found" on December 13, 2026. The claim that the preliminary report covers the first four months was dropped, because no cited document states it.
+9. **Intro text runs the full width of the page** on every screen, with no maximum line width.
+10. **Header and page layout, December 14, 2026, at David's request.**
+    - The header bar shows only the house mark, which links to the Scoreboard and carries the site's name for screen readers. The site's name stays as the Scoreboard's heading.
+    - The navigation links sit on the left, next to the mark. The full bar shows from 768 pixels wide. Below that, a Menu button on the left opens the same links.
+    - Each page's heading has more space below it before the introduction: 24 pixels on wider screens.
+    - On the Pipeline page, the "Stages as of" date moves into the legend row, so the introduction runs the full width.
+    - On Methodology and Sources, every card spans the full width, one per row. Each counting rule is a single row, with its pills on the right.

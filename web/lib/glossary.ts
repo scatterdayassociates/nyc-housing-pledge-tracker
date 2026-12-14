@@ -1,5 +1,5 @@
 // The one glossary. Every dotted-underline word on the site opens one of these entries, and the
-// How We Count page lists them all.
+// Methodology and Sources page lists them all.
 
 export type GlossaryEntry = { term: string; text: string };
 
@@ -66,7 +66,7 @@ export const GLOSSARY = {
   },
   best_guess: {
     term: "Best guess",
-    text: "Part of this number comes from a program whose counting rule is below high confidence: the city has not said plainly whether, or when, those homes count. Read the rule on How We Count.",
+    text: "Part of this number comes from a program whose counting rule is below high confidence: the city has not said plainly whether, or when, those homes count. Read the rule on the Methodology and Sources page.",
   },
   quality_grade: {
     term: "Data quality grade",

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { BestGuessMarker } from "@/components/BestGuessMarker";
+import { Card, Pill } from "@/components/Card";
 import { Definition } from "@/components/Definition";
 import { Figure, Key } from "@/components/Figure";
 import { publisherPrefix, SourceLine } from "@/components/SourceLine";
 import { Swimlane } from "@/components/Swimlane";
+import { Tray } from "@/components/Tray";
 import { date, duration, durationRange, homes } from "@/lib/format";
 import {
   channelTitle,
@@ -20,6 +22,7 @@ import {
   stageLabel,
 } from "@/lib/labels";
 import { displayName } from "@/lib/names";
+import { pageTitle } from "@/lib/site";
 import { getProject, getTopProjectIds, type ProjectDetail } from "@/lib/queries";
 import { swimlaneDomain, swimlaneGroups } from "@/lib/shape";
 
@@ -35,7 +38,7 @@ export async function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/projects/[id]">): Promise<Metadata> {
   const { id } = await props.params;
   const project = await getProject(id);
-  return { title: project ? `${displayName(project.projectName)}: Housing Pledge Tracker` : "Project not found: Housing Pledge Tracker" };
+  return { title: pageTitle(project ? displayName(project.projectName) : "Project not found") };
 }
 
 export default function ProjectPage(props: PageProps<"/projects/[id]">) {
@@ -88,7 +91,7 @@ async function ProjectContent({ params }: Pick<PageProps<"/projects/[id]">, "par
   return (
     <>
       <section className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
         <p className="text-lg">
           {homesText}
           {buildingText}, {districtLabel(project.communityDistrict, project.borough)}
@@ -100,60 +103,39 @@ async function ProjectContent({ params }: Pick<PageProps<"/projects/[id]">, "par
         )}
       </section>
 
-      <section aria-label="Project facts" className="grid gap-3 rounded-lg border border-grid bg-surface p-4 text-sm sm:grid-cols-2 sm:p-6">
-        <dl className="flex flex-col gap-2">
-          <div>
-            <dt className="text-ink-2">
-              <Definition term="channel">Channel</Definition>
-            </dt>
-            <dd className="font-medium">{channelTitle(project.channel)}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-2">Path</dt>
-            <dd className="font-medium">{pathLabel(project.path)}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-2">
-              <Definition term="quality_grade">Data quality</Definition>
-            </dt>
-            <dd className="font-medium">{gradeLabel(project.qualityGrade)}</dd>
-          </div>
-          {official && (
-            <div>
-              <dt className="text-ink-2">
-                <Definition term="official_clock">Official clock</Definition>
-              </dt>
-              <dd className="font-medium">{official}</dd>
-            </div>
-          )}
-          {real && (
-            <div>
-              <dt className="text-ink-2">
-                <Definition term="real_clock">Real clock</Definition>
-              </dt>
-              <dd className="font-medium">{real}</dd>
-            </div>
-          )}
+      <Card
+        aria-label="Project facts"
+        accent={project.channel === "required_share" ? "required" : project.channel === "city_financed" ? "city" : "slate"}
+        className="flex flex-col gap-4 p-5 sm:p-6"
+      >
+        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+          <Fact label={<Definition term="channel">Channel</Definition>}>{channelTitle(project.channel)}</Fact>
+          <Fact label="Path">{pathLabel(project.path)}</Fact>
+          <Fact label={<Definition term="quality_grade">Data quality</Definition>}>{gradeLabel(project.qualityGrade)}</Fact>
+          {official && <Fact label={<Definition term="official_clock">Official clock</Definition>}>{official}</Fact>}
+          {real && <Fact label={<Definition term="real_clock">Real clock</Definition>}>{real}</Fact>}
         </dl>
-        <dl className="flex flex-col gap-2">
-          <div>
-            <dt className="text-ink-2">
-              <Definition term="counting_rule">Counting rule</Definition>
-            </dt>
-            <dd className="font-medium">
-              {project.program ?? "No rule assigned"}
-              {project.counts && `. ${countsLabel(project.counts)}, ${confidenceLabel(project.confidence).toLowerCase()}.`}
-            </dd>
-          </div>
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-2">
+            <Definition term="counting_rule">Counting rule</Definition>:
+          </span>
+          <Pill tone="brand">
+            {project.counts ? `${countsLabel(project.counts)}, ${confidenceLabel(project.confidence).toLowerCase()}` : "No rule assigned"}
+          </Pill>
+        </p>
+        <Tray>
+          <p>
+            <span className="font-medium">Counting rule:</span> {project.program ?? "No rule assigned"}
+            {project.counts && `. ${countsLabel(project.counts)}, ${confidenceLabel(project.confidence).toLowerCase()}.`}
+          </p>
           {isBestGuess(project.confidence) && <BestGuessMarker confidence={project.confidence!} />}
           {project.projectName && (
-            <div>
-              <dt className="text-ink-2">Listed in the source as</dt>
-              <dd className="font-medium">&quot;{project.projectName}&quot;</dd>
-            </div>
+            <p>
+              <span className="font-medium">Listed in the source as:</span> &quot;{project.projectName}&quot;
+            </p>
           )}
-        </dl>
-      </section>
+        </Tray>
+      </Card>
 
       {domain && groups.length > 0 && (
         <Figure
@@ -182,13 +164,15 @@ async function ProjectContent({ params }: Pick<PageProps<"/projects/[id]">, "par
           }}
           source={{ name: "the records listed under Key dates" }}
           asOf={`Records as of ${date(asOf)}. Open stages run to that day.`}
+          asOfShort={`Records as of ${date(asOf)}`}
+          accent={project.channel === "required_share" ? "required" : "city"}
         >
           <Swimlane groups={groups} domain={domain} channel={project.channel ?? "city_financed"} />
         </Figure>
       )}
 
-      <section aria-labelledby="dates" className="flex flex-col gap-3 rounded-lg border border-grid bg-surface p-4 sm:p-6">
-        <h2 id="dates" className="text-lg font-semibold tracking-tight sm:text-xl">
+      <Card aria-labelledby="dates" className="flex flex-col gap-3 p-4 sm:p-6">
+        <h2 id="dates" className="text-lg font-semibold tracking-tight">
           Key dates
         </h2>
         {milestones.length === 0 ? (
@@ -225,7 +209,17 @@ async function ProjectContent({ params }: Pick<PageProps<"/projects/[id]">, "par
           </ol>
         )}
         <SourceLine source={{ name: "each record linked above" }} asOf={`Records as of ${date(asOf)}.`} />
-      </section>
+      </Card>
     </>
+  );
+}
+
+/** One project fact: a small label over its value. */
+function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold tracking-wider text-ink-2 uppercase">{label}</dt>
+      <dd className="mt-1 text-base font-semibold">{children}</dd>
+    </div>
   );
 }

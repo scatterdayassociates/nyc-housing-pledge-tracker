@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Card, CARD, edgeStyle } from "@/components/Card";
 import { Definition } from "@/components/Definition";
 import { Key } from "@/components/Figure";
 import { MiniAxis, MiniTimeline } from "@/components/MiniTimeline";
@@ -9,19 +10,20 @@ import { SourceLine, type SourceInfo } from "@/components/SourceLine";
 import { date, duration, homes, monthYear } from "@/lib/format";
 import { BOROUGHS, channelLabel, districtLabel, gradeLabel } from "@/lib/labels";
 import { displayName } from "@/lib/names";
+import { pageTitle } from "@/lib/site";
 import { getProjectList, getSources, type ProjectListItem } from "@/lib/queries";
 import { miniTimeline, pageCount, parseProjectFilters, projectFiltersQuery, type ProjectFilters, type TimeAxis } from "@/lib/shape";
 
-export const metadata: Metadata = { title: "Project timelines: Housing Pledge Tracker" };
+export const metadata: Metadata = { title: pageTitle("Project timelines") };
 
 const AXIS_START = 2010;
 
 export default function ProjectsPage(props: PageProps<"/projects">) {
   return (
-    <main className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Project timelines</h1>
-        <p className="max-w-3xl text-lg leading-relaxed">
+    <main className="flex flex-col gap-5 lg:gap-6">
+      <section className="flex flex-col gap-2">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Project timelines</h1>
+        <p className="mt-2 text-base leading-relaxed text-ink-2 sm:mt-4 sm:text-lg">
           Every new construction project in the record, from its first public trace to its start and finish. Choose a project to see each
           stage and the record behind every date.
         </p>
@@ -68,8 +70,8 @@ async function ProjectResults({ searchParams }: Pick<PageProps<"/projects">, "se
       </div>
 
       {list.total > 0 && (
-        <section aria-label="Projects" className="rounded-lg border border-grid bg-surface">
-          <div className="hidden grid-cols-[minmax(0,2.2fr)_5rem_8.5rem_minmax(0,2fr)] gap-4 border-b border-grid px-4 py-2 text-xs font-semibold text-ink-2 md:grid">
+        <Card aria-label="Projects" className="overflow-hidden">
+          <div className="hidden grid-cols-[minmax(0,2.2fr)_5rem_8.5rem_minmax(0,2fr)] gap-4 border-b border-grid bg-page/60 px-4 py-2.5 text-xs font-semibold tracking-wider text-ink-2 uppercase md:grid">
             <span>Project</span>
             <span className="text-right">Homes</span>
             <span>Started</span>
@@ -84,7 +86,7 @@ async function ProjectResults({ searchParams }: Pick<PageProps<"/projects">, "se
             <Key swatch="hatch-city">Before the start, from the first public record (records before {axis.start} begin at the left edge)</Key>
             <Key swatch="bg-city">After the start (blue city-financed, orange required share)</Key>
           </p>
-        </section>
+        </Card>
       )}
 
       {pages > 1 && <Pagination filters={filters} pages={pages} />}
@@ -166,7 +168,7 @@ function Select({
 function FilterForm({ filters }: { filters: ProjectFilters }) {
   const any = projectFiltersQuery({ ...filters, page: 1, sort: "newest" }) !== "";
   return (
-    <details open={any} className="rounded-lg border border-grid bg-surface">
+    <details open={any} className={CARD} style={edgeStyle("brand")}>
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold">
         {any ? "Filters" : "Filter and search: borough, channel, path, data quality, status"}
       </summary>

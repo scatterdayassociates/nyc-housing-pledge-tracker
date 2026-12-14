@@ -1,4 +1,4 @@
-# Sources for the Housing Pledge Tracker.
+# Sources for the New York City Affordable Housing Production Tracker.
 #
 # identifier: the Open Data identifier. Every identifier and column below was confirmed against
 #   the portal's metadata with the app token on 2026-12-02 (milestone 1).
@@ -233,6 +233,14 @@ manual_sources:
     name: "Block by Block: The Housing Plan for a New Era"
     url: https://www.nyc.gov/content/dam/nycgov/nyc-main/pdf/2026/block-by-block-report.pdf
     goes_to: seeds/targets.yaml
+  - key: block_by_block_announcement
+    name: "Mayor Mamdani Releases Block by Block: The Housing Plan for A New Era (May 26, 2026)"
+    url: https://www.nyc.gov/mayors-office/news/2026/05/mayor-mamdani-releases--block-by-block--the-housing-plan-for-a-n
+    goes_to: "Scoreboard description of the plan: announcement date, the two 200,000-home goals, 22 billion dollars of housing capital over five years"
+  - key: city_charter_report_deadlines
+    name: "A New Charter to Confront New Challenges: Accountability and Transparency (Office of the New York City Comptroller)"
+    url: https://comptroller.nyc.gov/reports/a-new-charter-to-confront-new-challenges/accountability-transparency/
+    goes_to: "Expected dates for the Mayor's Management Report: Section 12 of the City Charter requires the preliminary report by January 30 and the full report by September 17 each year (read December 13, 2026)"
   - key: fair_housing_growth_strategy
     name: "Fair Housing Growth Strategy draft report"
     url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf

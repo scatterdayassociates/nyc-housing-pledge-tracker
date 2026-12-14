@@ -1,33 +1,30 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import { HatchPatterns } from "@/components/HatchPatterns";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PAGE_WIDTH } from "@/lib/layout";
+import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Housing Pledge Tracker",
+  title: SITE_NAME,
   description:
-    "Progress toward New York City's pledge of 200,000 new income-restricted affordable homes, Fiscal Year 2027 through Fiscal Year 2036.",
+    "Tracks New York City's affordable housing production against Block by Block: The Housing Plan for a New Era, which pledges 200,000 new affordable homes from Fiscal Year 2027 through Fiscal Year 2036.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <HatchPatterns />
         <SiteHeader />
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">{children}</div>
+        <div className={`${PAGE_WIDTH} flex-1 py-6 sm:py-8`}>{children}</div>
         <SiteFooter />
       </body>
     </html>

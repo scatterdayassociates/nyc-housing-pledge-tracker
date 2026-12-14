@@ -13,7 +13,7 @@ export function BestGuessMarker({ confidence, detail }: { confidence: string; de
       <span>
         {detail ? `${detail} ` : ""}The lowest rule behind it has {confidenceLabel(confidence).toLowerCase()}.
       </span>
-      <Link href="/how-we-count#rules" className="underline underline-offset-2">
+      <Link href="/methodology#rules" className="underline underline-offset-2">
         Read the rules
       </Link>
     </p>

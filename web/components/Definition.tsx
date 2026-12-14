@@ -14,7 +14,7 @@ export function Definition({ term, children }: { term: GlossaryKey; children?: R
       <button
         type="button"
         popoverTarget={id}
-        className="cursor-help text-left underline decoration-dotted decoration-1 underline-offset-[3px] hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
+        className="cursor-help text-left [text-transform:inherit] underline decoration-dotted decoration-1 underline-offset-[3px] hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
       >
         {children ?? entry.term.toLowerCase()}
       </button>

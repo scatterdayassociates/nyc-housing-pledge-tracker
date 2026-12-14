@@ -1,46 +1,39 @@
-// Site name and the screens built so far. On a phone the links fold into a menu that needs no script.
+// The home mark and the screens built so far, on the left of a navy bar. On a phone the links fold
+// into a menu that needs no script. The site's name is the Scoreboard's heading, not repeated here.
 
 import Link from "next/link";
+import { NavLinks } from "@/components/NavLinks";
+import { PAGE_WIDTH } from "@/lib/layout";
+import { SITE_NAME } from "@/lib/site";
 
-const LINKS = [
-  { href: "/", label: "Scoreboard" },
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/projects", label: "Projects" },
-  { href: "/how-we-count", label: "How We Count" },
-] as const;
+function HouseMark() {
+  return (
+    <span aria-hidden="true" className="grid size-8 place-items-center rounded-md bg-city">
+      <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-white" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5.5 10v9.5h13V10" />
+        <path d="M10 19.5v-5h4v5" />
+      </svg>
+    </span>
+  );
+}
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-grid bg-surface">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="text-base font-semibold tracking-tight text-ink no-underline">
-          Housing Pledge Tracker
+    <header className="bg-navy text-white shadow-sm">
+      <div className={`${PAGE_WIDTH} flex items-center gap-4 py-3 md:gap-6`}>
+        <Link href="/" aria-label={`${SITE_NAME}: Scoreboard`} title={SITE_NAME} className="shrink-0 rounded-md">
+          <HouseMark />
         </Link>
-        <nav aria-label="Main" className="hidden sm:block">
-          <ul className="flex gap-1 text-sm">
-            {LINKS.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href} className="rounded px-3 py-2 text-ink no-underline hover:bg-page">
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Main" className="hidden md:block">
+          <NavLinks variant="bar" />
         </nav>
-        <details className="relative sm:hidden">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center rounded border border-axis px-3 text-sm font-medium">
+        <details className="relative md:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md border border-white/30 px-3 text-sm font-medium text-white">
             Menu
           </summary>
-          <nav aria-label="Main" className="absolute right-0 z-20 mt-2 w-56 rounded-lg border border-grid bg-surface p-2 shadow-lg">
-            <ul className="flex flex-col text-base">
-              {LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="block rounded px-3 py-3 text-ink no-underline hover:bg-page">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="Main" className="absolute left-0 z-20 mt-2 w-56 rounded-lg border border-grid bg-surface p-2 shadow-lg">
+            <NavLinks variant="menu" />
           </nav>
         </details>
       </div>

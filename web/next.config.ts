@@ -10,6 +10,10 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // The page was first called How We Count.
+  async redirects() {
+    return [{ source: "/how-we-count", destination: "/methodology", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

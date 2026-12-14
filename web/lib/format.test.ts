@@ -4,6 +4,7 @@ import {
   daysBetween,
   duration,
   durationRange,
+  fiscalQuarterLabel,
   fiscalYearLabel,
   fiscalYearsLabel,
   homes,
@@ -36,6 +37,8 @@ describe("format", () => {
 
   it("spells out fiscal years and percent", () => {
     expect(fiscalYearLabel(2027)).toBe("Fiscal Year 2027");
+    expect(fiscalQuarterLabel(2027, 1)).toBe("Fiscal Year 2027, first quarter");
+    expect(fiscalQuarterLabel(2027, 4)).toBe("Fiscal Year 2027, fourth quarter");
     expect(fiscalYearsLabel(2028, 2030)).toBe("Fiscal Years 2028 to 2030");
     expect(fiscalYearsLabel(2031, 2031)).toBe("Fiscal Year 2031");
     expect(percent(0.25)).toBe("25 percent");

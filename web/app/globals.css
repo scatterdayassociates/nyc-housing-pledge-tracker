@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
 /*
-  Colors, from the data-visualization palette (validated December 13, 2026):
-  one hue per channel, a gray for the years before the pledge, recessive chrome.
-  Orange is just under 3 to 1 against white, so every orange mark also carries a text label
-  or sits beside a "Show the numbers" table.
+  Colors. The two channel hues and the orange's contrast come from the data-visualization palette
+  (validated December 13, 2026): every orange mark also carries a text label or sits beside a table.
+  Gray marks the years before the pledge and is neutral on purpose. Navy is the site's own color:
+  the header, the headline card, card edges and totals that cover both channels. Each card's left
+  edge names what it is about: navy for the site's figures, a channel's hue for one channel, and
+  violet, aqua and magenta for the three goal tiles that have no chart of their own.
 */
 :root {
   color-scheme: light;
   --surface: #ffffff;
-  --page: #f9f9f9;
-  --ink: #191919;
-  --ink-2: #5c5c5c;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
+  --page: #f1f4f9;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --grid: #e2e8f0;
+  --axis: #cbd5e1;
   --city: #257de0;
   --city-wash: #d9e8fb;
   --required: #f47230;
   --required-wash: #fde3d6;
-  --before: #8f8f8f;
-  --before-wash: #e4e4e4;
+  --before: #8792a6;
+  --before-wash: #e2e6ee;
   --accent-ink: #1757ac;
+  --navy: #0b2545;
+  --brand: #0e3d7e;
+  --brand-wash: #dbe6f5;
+  --violet: #6a4ce2;
+  --aqua: #00b894;
+  --magenta: #e24d8b;
+  --slate: #94a3b8;
 }
 
 @theme inline {
@@ -37,14 +46,17 @@
   --color-before: var(--before);
   --color-before-wash: var(--before-wash);
   --color-accent-ink: var(--accent-ink);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy: var(--navy);
+  --color-brand: var(--brand);
+  --color-brand-wash: var(--brand-wash);
+  --font-sans: var(--font-inter);
 }
 
 @layer base {
   body {
     background: var(--page);
     color: var(--ink);
+    font-feature-settings: "cv11", "ss03";
   }
   a {
     color: var(--accent-ink);
@@ -85,4 +97,9 @@
 }
 .plot-frame [aria-label="tip"] {
   font-size: 13px;
+}
+
+/* A tray's arrow turns when it opens. */
+.tray > summary::-webkit-details-marker {
+  display: none;
 }
