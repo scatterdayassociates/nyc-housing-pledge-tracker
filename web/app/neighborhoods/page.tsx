@@ -56,7 +56,12 @@ async function Boroughs() {
   const progress = await getProgress();
   if (!progress) return <p>The data pipeline has not run yet, so there are no figures to show.</p>;
   const firstPledgeYear = progress.baselineFiscalYear + 1;
-  const [mix, permits, sources] = await Promise.all([getHomesMix(firstPledgeYear - 5), getPermitsByQuarter(firstPledgeYear), getSources()]);
+  const [mix, permits, sources, districts] = await Promise.all([
+    getHomesMix(firstPledgeYear - 5),
+    getPermitsByQuarter(firstPledgeYear),
+    getSources(),
+    getDistricts(),
+  ]);
 
   const production = info(sources, "hpd_production_buildings", "Affordable Housing Production by Building");
   const asOfShort = progress.dataThrough ? `Data through ${date(progress.dataThrough)}` : "Not yet published";
@@ -81,6 +86,17 @@ async function Boroughs() {
       color: BOROUGH_COLORS[l.borough],
     }))
     .sort((a, b) => b.homes - a.homes);
+  // Each borough's 2030 affordable target adds up its community districts' targets.
+  const boroughTargets = new Map<number, number>();
+  for (const d of districts) {
+    if (d.targetAffordable2030 != null) boroughTargets.set(d.borough, (boroughTargets.get(d.borough) ?? 0) + d.targetAffordable2030);
+  }
+  const hasTargets = boroughTargets.size > 0;
+  const targetText = (borough: number) => {
+    const target = boroughTargets.get(borough);
+    return target != null ? `2030 affordable target: ${homes(target)}` : undefined;
+  };
+  const fhgs = info(sources, "fair_housing_growth_strategy", "Fair Housing Growth Strategy final report (October 2026)");
   const fiveTotal = fiveBars.reduce((sum, b) => sum + b.homes, 0);
   const fiveShares = wholeShares(fiveBars.map((b) => b.homes));
 
@@ -153,20 +169,33 @@ async function Boroughs() {
           title={`Homes started by borough, ${fiveName}`}
           intro={`The ${countWord(before.length)} fiscal years before the pledge together: ${homesWord(fiveTotal)}.`}
           notes={
-            <p>
-              The Fair Housing Growth Strategy sets a 2030 target for every community district. Those targets join this chart and the district table
-              once they are entered from the city&apos;s report.
-            </p>
+            hasTargets ? (
+              <p>
+                Each borough&apos;s 2030 affordable target adds up the <Definition term="district_target">2030 targets</Definition> of its community
+                districts in the Fair Housing Growth Strategy. The report counts progress as homes finished from January 1, 2026 to December 31,
+                2030, so the bars, which count homes started before the pledge, show past building beside each target, not progress toward it.
+              </p>
+            ) : (
+              <p>
+                The Fair Housing Growth Strategy sets a 2030 target for every community district. Those targets join this chart and the district
+                table once they are entered from the city&apos;s report.
+              </p>
+            )
           }
           table={{
-            columns: ["Borough", "Homes started", "Share"],
-            rows: fiveBars.map((b, i) => [b.name, homes(b.homes), shareText(fiveShares[i], b.homes)]),
+            columns: ["Borough", "Homes started", "Share", ...(hasTargets ? ["2030 affordable target"] : [])],
+            rows: fiveBars.map((b, i) => [
+              b.name,
+              homes(b.homes),
+              shareText(fiveShares[i], b.homes),
+              ...(hasTargets ? [homes(boroughTargets.get(Number(b.key)) ?? 0)] : []),
+            ]),
           }}
-          source={production}
-          asOf={asOf}
-          asOfShort={asOfShort}
+          source={hasTargets ? [production, fhgs] : production}
+          asOf={hasTargets ? `${asOf} 2030 targets as published in October 2026.` : asOf}
+          asOfShort={hasTargets ? `${asOfShort}; targets October 2026` : asOfShort}
         >
-          <RankedBars bars={fiveBars} label={`Homes started by borough, ${fiveName}`} />
+          <RankedBars bars={fiveBars.map((b) => ({ ...b, detail: targetText(Number(b.key)) }))} label={`Homes started by borough, ${fiveName}`} />
         </Figure>
         <Figure
           title={`All new homes permitted by borough, ${fiscalYearLabel(permitYear)} so far`}
@@ -202,7 +231,12 @@ function districtColumns(window: string, hasTargets: boolean, hasPledgeData: boo
     { sort: "last_five", label: `Started in ${window}`, numeric: true },
     { sort: "construction", label: "Under construction now", numeric: true },
     { sort: "review", label: "In projects not yet started", numeric: true },
-    ...(hasTargets ? [{ sort: "target" as const, label: "2030 affordable target", numeric: true }] : []),
+    ...(hasTargets
+      ? [
+          { sort: "target_total" as const, label: "2030 target: all new homes", numeric: true },
+          { sort: "target" as const, label: "2030 target: affordable", numeric: true },
+        ]
+      : []),
   ];
 }
 
@@ -227,8 +261,12 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
     info(sources, "landuse_projects", "Zoning Application Portal projects"),
     info(sources, "review_projects", "City Environmental Quality Review projects"),
     info(sources, "fast_track_announcement", "Affordable Housing Fast Track districts announcement"),
+    ...(hasTargets ? [info(sources, "fair_housing_growth_strategy", "Fair Housing Growth Strategy final report (October 2026)")] : []),
   ];
-  const asOf = progress?.dataThrough ? `Starts through ${date(progress.dataThrough)}` : "Not yet published";
+  const startsAsOf = progress?.dataThrough ? `Starts through ${date(progress.dataThrough)}` : "Not yet published";
+  const asOf = hasTargets ? `${startsAsOf}; 2030 targets as published in October 2026` : startsAsOf;
+  const fastTrackTarget = fastTrack.reduce((sum, d) => sum + (d.targetAffordable2030 ?? 0), 0);
+  const fastTrackStarted = fastTrack.reduce((sum, d) => sum + d.startedHomesLastFiveYears, 0);
 
   const header = (column: Column) => {
     const active = column.sort === sort;
@@ -262,7 +300,15 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
               {districts.length} community districts.{" "}
             </>
           )}
-          Of the {districts.length}, {fastTrack.length} are <Definition term="fast_track">Fast Track districts</Definition>, marked below. Choose a
+          Of the {districts.length}, {fastTrack.length} are <Definition term="fast_track">Fast Track districts</Definition>, marked below.{" "}
+          {hasTargets && (
+            <>
+              Their <Definition term="district_target">2030 affordable targets</Definition> add up to{" "}
+              <span className="font-semibold">{homesWord(fastTrackTarget)}</span>; in {window} they started{" "}
+              <span className="font-semibold">{homesWord(fastTrackStarted)}</span>.{" "}
+            </>
+          )}
+          Choose a
           column heading to sort.
         </p>
         <div className="overflow-x-auto">
@@ -280,6 +326,7 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
                   <td className="px-2 py-1.5 text-right">{homes(d.startedHomesLastFiveYears)}</td>
                   <td className="px-2 py-1.5 text-right">{homes(d.homesUnderConstruction)}</td>
                   <td className="px-2 py-1.5 text-right">{homes(d.candidateHomesInReview)}</td>
+                  {hasTargets && <td className="px-2 py-1.5 text-right">{d.targetTotal2030 != null ? homes(d.targetTotal2030) : ""}</td>}
                   {hasTargets && <td className="px-2 py-1.5 text-right">{d.targetAffordable2030 != null ? homes(d.targetAffordable2030) : ""}</td>}
                 </tr>
               ))}
@@ -302,6 +349,14 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
               <p>
                 A column of homes started since {date(progress.pledgeFirstDay)} joins this table once the housing agency publishes pledge-year data
                 {release ? `, expected ${date(release.expectedOn)}` : ""}.
+              </p>
+            )}
+            {hasTargets && (
+              <p>
+                The 2030 targets come from the Fair Housing Growth Strategy final report, October 2026, pages 52 to 57. The report counts a
+                district&apos;s progress as new homes finished from January 1, 2026 to December 31, 2030, minus homes lost, and a quarter of each
+                target is to be affordable. The columns before them count income-restricted homes started, by fiscal year, so they show past building
+                beside the targets, not progress toward them.
               </p>
             )}
             {!hasTargets && (

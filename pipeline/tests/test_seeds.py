@@ -2,6 +2,7 @@ import csv
 import json
 from decimal import Decimal
 
+import pytest
 import yaml
 
 from pipeline.sources import seeds
@@ -78,6 +79,25 @@ def test_seed_tables_match_files_exactly(conn):
     names = {r[0]: r[2] for r in districts}
     assert names[101] == "Manhattan Community District 1"
 
+    # 2030 targets, checked against the Fair Housing Growth Strategy final report itself.
+    targets = {r[0]: (r[4], r[5]) for r in districts}
+    assert all(t != (None, None) for t in targets.values())
+    assert targets[502] == (4605, 1150)  # the report's worked example, page 50
+    assert targets[108] == (13515, 3380)  # the largest target, page 55
+    # Each borough's district targets add up to its printed total, within the report's rounding
+    # of every figure to the nearest 5.
+    printed = {
+        1: (87255, 21815),
+        2: (53455, 13365),
+        3: (106200, 26550),
+        4: (83910, 20975),
+        5: (16845, 4210),
+    }
+    for borough, (total, affordable) in printed.items():
+        mine = [t for code, t in targets.items() if code // 100 == borough]
+        assert abs(sum(t[0] for t in mine) - total) <= 10, borough
+        assert abs(sum(t[1] for t in mine) - affordable) <= 10, borough
+
 
 def test_ramp_total_matches_check():
     total, check = seeds.ramp_total()
@@ -100,6 +120,33 @@ def test_district_geojson(conn, tmp_path):
     data = json.loads(path.read_text())
     first_point = data["features"][0]["geometry"]["coordinates"][0][0][0]
     assert first_point == [-73.12346, 40.1]
+
+
+def _write_targets(path, rows):
+    with path.open("w") as f:
+        f.write("community_district,target_total_2030,target_affordable_2030\n")
+        f.writelines(f"{code},{total},{affordable}\n" for code, total, affordable in rows)
+
+
+def test_district_targets_need_every_district_once_and_sensible_numbers(tmp_path):
+    every = [
+        (b * 100 + n, 1000, 250)
+        for b, top in seeds.DISTRICTS_PER_BOROUGH.items()
+        for n in range(1, top + 1)
+    ]
+    assert seeds.district_targets(tmp_path) == {}  # no file yet: no targets
+    path = tmp_path / "district_targets.csv"
+    _write_targets(path, every)
+    assert len(seeds.district_targets(tmp_path)) == 59
+    for bad, message in [
+        (every[:-1], "58 districts"),
+        (every + [every[0]], "appears twice"),
+        (every[1:] + [(164, 1000, 250)], "not a community district"),
+        (every[1:] + [(101, 1000, 1001)], "affordable 1001 of 1000"),
+    ]:
+        _write_targets(path, bad)
+        with pytest.raises(ValueError, match=message):
+            seeds.district_targets(tmp_path)
 
 
 def test_district_codes():

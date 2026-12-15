@@ -84,6 +84,10 @@ export const GLOSSARY = {
     term: "Fast Track district",
     text: "One of 12 community districts where, from January 1, 2027, eligible rezoning proposals that create affordable housing get a 90-day public review, under the Mayor's Office announcement of October 1, 2026.",
   },
+  district_target: {
+    term: "2030 target",
+    text: "The Fair Housing Growth Strategy's five-year goal for a community district: new homes finished from January 1, 2026 to December 31, 2030, minus homes lost. A quarter of each district's target is to be affordable. The report, published in October 2026, calls the targets a shared destination rather than mandates.",
+  },
   candidate: {
     term: "Candidate project",
     text: "A project in the public record, such as a rezoning or an environmental review, that has not started yet. Candidates are in the pipeline and the forecast but are not counted as started.",

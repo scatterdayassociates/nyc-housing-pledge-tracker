@@ -242,9 +242,9 @@ manual_sources:
     url: https://comptroller.nyc.gov/reports/a-new-charter-to-confront-new-challenges/accountability-transparency/
     goes_to: "Expected dates for the Mayor's Management Report: Section 12 of the City Charter requires the preliminary report by January 30 and the full report by September 17 each year (read December 13, 2026)"
   - key: fair_housing_growth_strategy
-    name: "Fair Housing Growth Strategy draft report"
-    url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
-    goes_to: "core.districts targets, entered by hand"
+    name: "Fair Housing Growth Strategy final report (October 2026)"
+    url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/10/Fair-Housing-Growth-Strategy-Final-Report.pdf
+    goes_to: seeds/district_targets.csv
   - key: fast_track_announcement
     name: "Affordable Housing Fast Track districts announcement"
     url: https://nyc.gov/mayors-office/news/2026/10/mamdani-administration-puts-12-neighborhoods-on-fast-track-for-a

@@ -217,6 +217,7 @@ describe("district table order", () => {
     startedHomesLastFiveYears: lastFive,
     homesUnderConstruction: 0,
     candidateHomesInReview: 0,
+    targetTotal2030: target == null ? null : target * 4,
     targetAffordable2030: target,
   });
   const rows = [district(305, 6005, null), district(101, 0, 500), district(205, 4205, 900), district(204, 4205, null)];
@@ -229,5 +230,11 @@ describe("district table order", () => {
   it("keeps districts with no value at the end either way", () => {
     expect(sortDistricts(rows, "target", true).map((d) => d.communityDistrict)).toEqual([205, 101, 204, 305]);
     expect(sortDistricts(rows, "target", false).map((d) => d.communityDistrict)).toEqual([101, 205, 204, 305]);
+    expect(sortDistricts(rows, "target_total", true).map((d) => d.communityDistrict)).toEqual([205, 101, 204, 305]);
+  });
+
+  it("reads the target sorts from the address bar", () => {
+    expect(parseDistrictSort({ sort: "target_total" })).toEqual({ sort: "target_total", descending: true });
+    expect(parseDistrictSort({ sort: "target", dir: "asc" })).toEqual({ sort: "target", descending: false });
   });
 });

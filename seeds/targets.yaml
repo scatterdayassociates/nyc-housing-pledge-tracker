@@ -14,17 +14,17 @@ goals:
     value: 200000
     kind: published
     note: "Any new home whose occupancy is restricted by household income (Local Law 167 of 2023 definition)."
-    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/10/Fair-Housing-Growth-Strategy-Final-Report.pdf
   - metric: deeply_affordable
     value: 90000
     kind: published
     note: "Homes for households at or below 60 percent of Area Median Income."
-    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/10/Fair-Housing-Growth-Strategy-Final-Report.pdf
   - metric: formerly_homeless
     value: 28000
     kind: published
     note: "Homes reserved for households leaving shelter."
-    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/09/Fair-Housing-Growth-Strategy-Draft-Report-screen-reader-accessible.pdf
+    source_url: https://wherewelive.cityofnewyork.us/wp-content/uploads/2026/10/Fair-Housing-Growth-Strategy-Final-Report.pdf
   - metric: preserved
     value: 200000
     kind: published

@@ -212,8 +212,36 @@ def district_name(code: int, neighborhoods: str | None = None) -> str:
     return f"{neighborhoods} ({base})" if neighborhoods else base
 
 
+def district_targets(seeds_dir: Path = SEEDS_DIR) -> dict[int, tuple[int, int]]:
+    """Each community district's 2030 targets: (all new homes, affordable homes).
+
+    From the Fair Housing Growth Strategy final report (October 2026), pages 52 to 57. A file
+    that is there must name every community district once, and no affordable target may be larger
+    than its district's target for all new homes. No file means no targets yet.
+    """
+    path = seeds_dir / "district_targets.csv"
+    if not path.exists():
+        return {}
+    targets: dict[int, tuple[int, int]] = {}
+    for r in _csv_rows(path):
+        code = int(r["community_district"])
+        if not is_community_district(code):
+            raise ValueError(f"district targets: {code} is not a community district")
+        if code in targets:
+            raise ValueError(f"district targets: {code} appears twice")
+        total, affordable = int(r["target_total_2030"]), int(r["target_affordable_2030"])
+        if not 0 < affordable <= total:
+            raise ValueError(f"district targets: {code} has affordable {affordable} of {total}")
+        targets[code] = (total, affordable)
+    expected = sum(DISTRICTS_PER_BOROUGH.values())
+    if len(targets) != expected:
+        raise ValueError(f"district targets name {len(targets)} districts, not {expected}")
+    return targets
+
+
 def districts_rows(boundary_codes: list[int], seeds_dir: Path = SEEDS_DIR) -> list[tuple]:
     """(community_district, borough, name, fast_track, target_total_2030, target_affordable_2030)."""
+    targets = district_targets(seeds_dir)
     fast_track = {
         int(r["community_district"]): r["neighborhoods"]
         for r in _csv_rows(seeds_dir / "fast_track_districts.csv")
@@ -233,8 +261,7 @@ def districts_rows(boundary_codes: list[int], seeds_dir: Path = SEEDS_DIR) -> li
             code // 100,
             district_name(code, fast_track.get(code)),
             code in fast_track,
-            None,
-            None,
+            *targets.get(code, (None, None)),
         )
         for code in codes
     ]
@@ -281,6 +308,7 @@ SEED_FILES = {
     "official_indicators": "official_indicators.csv",
     "published_benchmarks": "published_benchmarks.csv",
     "districts": "fast_track_districts.csv",
+    "district_targets": "district_targets.csv",
     "reforms": "reforms.yaml",
 }
 SEED_NAMES = {

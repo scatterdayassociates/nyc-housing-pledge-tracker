@@ -327,3 +327,26 @@ David asked for the dashboard's colors to match the look of the charts in the ny
    - the gray zero line, where the article draws an orange one, because orange means required-share homes here;
    - text in text colors, never a series color.
 
+
+## Fair Housing Growth Strategy targets (entered December 15, 2026, milestone 7)
+
+David approved downloading the Fair Housing Growth Strategy final report on December 15, 2026: Fair-Housing-Growth-Strategy-Final-Report.pdf, 16,040,770 bytes, from wherewelive.cityofnewyork.us, SHA-256 `183cb1ef3e3c022b93f2499e702f7f805d5c1a45ba2a9dfbc4025f02321bce02`. The PDF stays out of the repository; the seeds cite its address.
+
+1. **The final report replaces the September draft** everywhere the seeds cited it:
+   - the `fair_housing_growth_strategy` source in `seeds/datasets.yaml`;
+   - the three plan goals in `seeds/targets.yaml`. The final report states all three: 200,000 new affordable homes, about 90,000 deeply affordable and 28,000 for formerly homeless households, all on page 25.
+2. **The 59 district targets are in `seeds/district_targets.csv`:** all new homes and affordable homes for each community district, with the report page (52 to 57). They load into `core.districts`. The loader refuses a file that misses a district, names one twice, names a code that is not a community district, or has an affordable target larger than the district's total (tested).
+3. **How the targets were checked.** Claude drafted them from the report's borough tables on pages 52 to 57 and checked them four ways:
+   - **Two readers:** two different PDF text readers agree on all 59 rows.
+   - **The report's own rules:** in every row, the affordable target is 25 percent of the total, and the deeply affordable and homelessness targets follow their 30 and 50 percent rules, each within the report's rounding to the nearest 5.
+   - **Appendix B:** every total matches its Appendix B inputs, the target growth rate times the district's homes in 2025, within 6 homes.
+   - **Borough totals:** each borough's district targets add up to its printed total within 10.
+
+   David checks them against the report before the milestone closes.
+4. **What the report counts, and what the tracker shows beside it:**
+   - **The report:** targets are five-year goals for January 1, 2026 to December 31, 2030. Progress counts new homes finished (a temporary or final certificate of occupancy), minus homes lost. The report calls the targets a shared destination, not mandates.
+   - **The tracker:** it counts income-restricted homes started, by fiscal year. So the Neighborhoods screen shows the targets beside past starts, not as progress toward them, and says so in each tray.
+   - **Possible later addition:** a progress column counted the report's way, affordable homes finished since January 1, 2026.
+5. **Totals are added up from the district targets,** so they can differ from the report's printed totals by its rounding.
+   - Citywide, the districts add up to 347,680 new homes and 86,910 affordable homes, against the report's headline 350,000 and 85,000.
+   - The 12 Fast Track districts' affordable targets add up to 18,750 homes. In Fiscal Years 2022 to 2026, those districts started 689 income-restricted homes.

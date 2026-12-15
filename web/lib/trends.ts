@@ -308,7 +308,7 @@ export function dodge(positions: number[], gap: number): number[] {
 }
 
 /** Sorting for the community district table, read from the address bar. */
-export const DISTRICT_SORTS = ["district", "since_pledge", "last_five", "construction", "review", "target"] as const;
+export const DISTRICT_SORTS = ["district", "since_pledge", "last_five", "construction", "review", "target_total", "target"] as const;
 export type DistrictSort = (typeof DISTRICT_SORTS)[number];
 
 export function parseDistrictSort(params: Record<string, string | string[] | undefined>): { sort: DistrictSort; descending: boolean } {
@@ -325,6 +325,7 @@ type SortableDistrict = {
   startedHomesLastFiveYears: number;
   homesUnderConstruction: number;
   candidateHomesInReview: number;
+  targetTotal2030: number | null;
   targetAffordable2030: number | null;
 };
 
@@ -334,6 +335,7 @@ const DISTRICT_SORT_VALUE: Record<DistrictSort, (d: SortableDistrict) => number 
   last_five: (d) => d.startedHomesLastFiveYears,
   construction: (d) => d.homesUnderConstruction,
   review: (d) => d.candidateHomesInReview,
+  target_total: (d) => d.targetTotal2030,
   target: (d) => d.targetAffordable2030,
 };
 
