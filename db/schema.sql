@@ -46,6 +46,46 @@ CREATE FUNCTION core.confidence_rank(confidence text) RETURNS integer
 
 
 --
+-- Name: datasets_updated_through(text[]); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.datasets_updated_through(dataset_keys text[]) RETURNS date
+    LANGUAGE sql STABLE
+    AS $$
+  select (max(source_updated_at) at time zone 'America/New_York')::date
+  from raw.dataset_runs
+  where status = 'success' and dataset_key = any(dataset_keys)
+$$;
+
+
+--
+-- Name: fiscal_quarter(date); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_quarter(d date) RETURNS smallint
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select ((((extract(month from d)::int + 5) % 12) / 3) + 1)::smallint $$;
+
+
+--
+-- Name: fiscal_quarter_end(integer, integer); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_quarter_end(fy integer, q integer) RETURNS date
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select (make_date(fy - 1, 7, 1) + make_interval(months => q * 3) - interval '1 day')::date $$;
+
+
+--
+-- Name: fiscal_quarter_start(integer, integer); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.fiscal_quarter_start(fy integer, q integer) RETURNS date
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$ select (make_date(fy - 1, 7, 1) + make_interval(months => (q - 1) * 3))::date $$;
+
+
+--
 -- Name: fiscal_year(date); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -284,7 +324,8 @@ CREATE TABLE core.new_building_jobs (
     filed_on date,
     first_permit_on date,
     is_withdrawn boolean NOT NULL,
-    proposed_homes integer
+    proposed_homes integer,
+    borough smallint
 );
 
 
@@ -757,6 +798,102 @@ CREATE MATERIALIZED VIEW mart.fuel AS
 
 
 --
+-- Name: homes_mix; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.homes_mix AS
+ WITH counted AS (
+         SELECT p.project_id,
+            p.name,
+            p.borough,
+            p.community_district,
+            p.council_district,
+            p.channel,
+            p.rule_id,
+            p.path,
+            p.public_land,
+            p.is_new_construction,
+            p.quality_grade,
+            p.total_homes,
+            p.counted_homes,
+            p.homes_0_30_ami,
+            p.homes_31_50_ami,
+            p.homes_51_80_ami,
+            p.homes_81_120_ami,
+            p.homes_121_165_ami,
+            p.source,
+            p.is_candidate,
+            p.program_group,
+            p.planned_tax_benefit,
+            p.start_date,
+            p.completion_date,
+            p.homes_are_estimated,
+            p.grade_reason,
+            p.visible_on,
+            r.confidence
+           FROM (core.projects p
+             JOIN core.counting_rules r ON ((r.rule_id = p.rule_id)))
+          WHERE ((p.source = 'hpd'::text) AND (r.counts = 'yes'::text) AND (p.start_date IS NOT NULL))
+        ), parts AS (
+         SELECT core.fiscal_year(c.start_date) AS fiscal_year,
+            'income_band'::text AS dimension,
+            x.category,
+            x.category_order,
+            x.homes,
+            c.rule_id,
+            c.confidence
+           FROM (counted c
+             CROSS JOIN LATERAL ( VALUES ('0_30'::text,1,COALESCE(c.homes_0_30_ami, 0)), ('31_50'::text,2,COALESCE(c.homes_31_50_ami, 0)), ('51_80'::text,3,COALESCE(c.homes_51_80_ami, 0)), ('81_120'::text,4,COALESCE(c.homes_81_120_ami, 0)), ('121_165'::text,5,COALESCE(c.homes_121_165_ami, 0)), ('not_reported'::text,6,GREATEST((((((c.counted_homes - COALESCE(c.homes_0_30_ami, 0)) - COALESCE(c.homes_31_50_ami, 0)) - COALESCE(c.homes_51_80_ami, 0)) - COALESCE(c.homes_81_120_ami, 0)) - COALESCE(c.homes_121_165_ami, 0)), 0))) x(category, category_order, homes))
+        UNION ALL
+         SELECT core.fiscal_year(counted.start_date) AS fiscal_year,
+            'channel'::text,
+            COALESCE(counted.channel, 'unknown'::text) AS "coalesce",
+                CASE counted.channel
+                    WHEN 'city_financed'::text THEN 1
+                    WHEN 'required_share'::text THEN 2
+                    ELSE 3
+                END AS "case",
+            counted.counted_homes,
+            counted.rule_id,
+            counted.confidence
+           FROM counted
+        UNION ALL
+         SELECT core.fiscal_year(counted.start_date) AS fiscal_year,
+            'path'::text,
+            COALESCE(counted.path, 'unknown'::text) AS "coalesce",
+                CASE counted.path
+                    WHEN 'as_of_right'::text THEN 1
+                    WHEN 'rezoning'::text THEN 2
+                    ELSE 3
+                END AS "case",
+            counted.counted_homes,
+            counted.rule_id,
+            counted.confidence
+           FROM counted
+        UNION ALL
+         SELECT core.fiscal_year(counted.start_date) AS fiscal_year,
+            'borough'::text,
+            COALESCE((counted.borough)::text, 'unknown'::text) AS "coalesce",
+            COALESCE((counted.borough)::integer, 6) AS "coalesce",
+            counted.counted_homes,
+            counted.rule_id,
+            counted.confidence
+           FROM counted
+        )
+ SELECT fiscal_year,
+    dimension,
+    category,
+    category_order,
+    sum(homes) AS homes,
+    COALESCE(array_agg(DISTINCT rule_id ORDER BY rule_id) FILTER (WHERE (homes > 0)), '{}'::text[]) AS rule_ids,
+    (array_agg(confidence ORDER BY (core.confidence_rank(confidence))) FILTER (WHERE (homes > 0)))[1] AS lowest_confidence
+   FROM parts
+  WHERE (fiscal_year >= 2014)
+  GROUP BY fiscal_year, dimension, category, category_order
+  WITH NO DATA;
+
+
+--
 -- Name: dataset_runs; Type: TABLE; Schema: raw; Owner: -
 --
 
@@ -815,6 +952,66 @@ UNION ALL
     NULL::timestamp with time zone AS source_updated_at,
     now() AS retrieved_at,
     NULL::date AS data_through
+  WITH NO DATA;
+
+
+--
+-- Name: permits_quarterly; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.permits_quarterly AS
+ WITH jobs AS (
+         SELECT new_building_jobs.job_number,
+            min(new_building_jobs.first_permit_on) AS first_permit_on,
+            bool_or(new_building_jobs.is_withdrawn) AS is_withdrawn,
+            COALESCE(max(new_building_jobs.proposed_homes) FILTER (WHERE (new_building_jobs.dataset_key = 'housing_database'::text)), max(new_building_jobs.proposed_homes)) AS proposed_homes,
+            COALESCE(min(new_building_jobs.borough) FILTER (WHERE (new_building_jobs.dataset_key = 'housing_database'::text)), min(new_building_jobs.borough)) AS borough
+           FROM core.new_building_jobs
+          GROUP BY new_building_jobs.job_number
+        ), permitted AS (
+         SELECT jobs.job_number,
+            jobs.first_permit_on,
+            jobs.is_withdrawn,
+            jobs.proposed_homes,
+            jobs.borough
+           FROM jobs
+          WHERE ((NOT jobs.is_withdrawn) AND (jobs.proposed_homes > 0) AND (jobs.first_permit_on >= '2013-07-01'::date))
+        ), through AS (
+         SELECT max(permitted.first_permit_on) AS data_through
+           FROM permitted
+        ), quarters AS (
+         SELECT core.fiscal_year((d.d)::date) AS fiscal_year,
+            core.fiscal_quarter((d.d)::date) AS quarter
+           FROM generate_series(('2013-07-01'::date)::timestamp with time zone, (( SELECT through.data_through
+                   FROM through))::timestamp with time zone, '3 mons'::interval) d(d)
+        ), boroughs(borough) AS (
+         VALUES ((1)::smallint), ((2)::smallint), ((3)::smallint), ((4)::smallint), ((5)::smallint), (NULL::smallint)
+        ), totals AS (
+         SELECT core.fiscal_year(permitted.first_permit_on) AS fiscal_year,
+            core.fiscal_quarter(permitted.first_permit_on) AS quarter,
+            permitted.borough,
+            count(*) AS jobs,
+            sum(permitted.proposed_homes) AS homes
+           FROM permitted
+          GROUP BY (core.fiscal_year(permitted.first_permit_on)), (core.fiscal_quarter(permitted.first_permit_on)), permitted.borough
+        )
+ SELECT q.fiscal_year,
+    q.quarter,
+    core.fiscal_quarter_start((q.fiscal_year)::integer, (q.quarter)::integer) AS first_day,
+    core.fiscal_quarter_end((q.fiscal_year)::integer, (q.quarter)::integer) AS last_day,
+    b.borough,
+    COALESCE(t.jobs, (0)::bigint) AS jobs,
+    COALESCE(t.homes, (0)::bigint) AS homes,
+        CASE
+            WHEN (th.data_through >= core.fiscal_quarter_end((q.fiscal_year)::integer, (q.quarter)::integer)) THEN 'full'::text
+            ELSE 'partial'::text
+        END AS coverage,
+    th.data_through
+   FROM (((quarters q
+     CROSS JOIN boroughs b)
+     CROSS JOIN through th)
+     LEFT JOIN totals t ON (((t.fiscal_year = q.fiscal_year) AND (t.quarter = q.quarter) AND (NOT (t.borough IS DISTINCT FROM b.borough)))))
+  WHERE ((b.borough IS NOT NULL) OR (t.jobs IS NOT NULL))
   WITH NO DATA;
 
 
@@ -1266,6 +1463,106 @@ CREATE MATERIALIZED VIEW mart.project_timeline AS
 
 
 --
+-- Name: quarterly_activity; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.quarterly_activity AS
+ WITH steps(step, step_order, unit, data_through) AS (
+         VALUES ('started'::text,1,'projects'::text,core.production_data_through()), ('first_permit'::text,2,'buildings'::text,core.datasets_updated_through(ARRAY['dob_now_filings'::text, 'dob_legacy_filings'::text, 'housing_database'::text])), ('finished'::text,3,'buildings'::text,core.datasets_updated_through(ARRAY['dob_now_certificates'::text, 'dob_legacy_certificates'::text, 'hpd_production_buildings'::text])), ('lottery_opened'::text,4,'buildings'::text,core.datasets_updated_through(ARRAY['lotteries'::text])), ('landuse_approved'::text,5,'projects'::text,core.datasets_updated_through(ARRAY['landuse_projects'::text])), ('first_public_trace'::text,6,'projects'::text,core.datasets_updated_through(ARRAY['review_projects'::text, 'landuse_projects'::text, 'dob_now_filings'::text, 'dob_legacy_filings'::text]))
+        ), quarters AS (
+         SELECT core.fiscal_year((d.d)::date) AS fiscal_year,
+            core.fiscal_quarter((d.d)::date) AS quarter
+           FROM generate_series(('2013-07-01'::date)::timestamp with time zone, (( SELECT max(steps.data_through) AS max
+                   FROM steps))::timestamp with time zone, '3 mons'::interval) d(d)
+        ), started AS (
+         SELECT 'started'::text AS step,
+            core.fiscal_year(p.start_date) AS fiscal_year,
+            core.fiscal_quarter(p.start_date) AS quarter,
+            sum(p.counted_homes) AS homes,
+            count(*) AS units,
+            bool_or(p.homes_are_estimated) AS has_estimated,
+            array_agg(DISTINCT p.rule_id ORDER BY p.rule_id) AS rule_ids,
+            (array_agg(r.confidence ORDER BY (core.confidence_rank(r.confidence))))[1] AS lowest_confidence
+           FROM (core.projects p
+             JOIN core.counting_rules r ON ((r.rule_id = p.rule_id)))
+          WHERE ((p.source = 'hpd'::text) AND (r.counts = 'yes'::text) AND (p.start_date IS NOT NULL))
+          GROUP BY (core.fiscal_year(p.start_date)), (core.fiscal_quarter(p.start_date))
+        ), events AS (
+         SELECT t_1.item AS step,
+            core.fiscal_year(t_1.starts_on) AS fiscal_year,
+            core.fiscal_quarter(t_1.starts_on) AS quarter,
+                CASE
+                    WHEN t_1.is_candidate THEN t_1.project_homes
+                    ELSE t_1.building_homes
+                END AS homes,
+            (t_1.is_candidate AND t_1.homes_are_estimated) AS is_estimated,
+            t_1.rule_id,
+            t_1.confidence
+           FROM mart.project_timeline t_1
+          WHERE ((t_1.kind = 'milestone'::text) AND (NOT t_1.is_estimated) AND ((t_1.item = ANY (ARRAY['first_permit'::text, 'finished'::text, 'lottery_opened'::text])) OR ((t_1.item = ANY (ARRAY['landuse_approved'::text, 'first_public_trace'::text])) AND t_1.is_candidate)))
+        ), event_totals AS (
+         SELECT events.step,
+            events.fiscal_year,
+            events.quarter,
+            sum(events.homes) AS homes,
+            count(*) AS units,
+            bool_or(events.is_estimated) AS has_estimated,
+            array_agg(DISTINCT events.rule_id ORDER BY events.rule_id) FILTER (WHERE (events.rule_id IS NOT NULL)) AS rule_ids,
+            (array_agg(events.confidence ORDER BY (core.confidence_rank(events.confidence))) FILTER (WHERE (events.confidence IS NOT NULL)))[1] AS lowest_confidence
+           FROM events
+          GROUP BY events.step, events.fiscal_year, events.quarter
+        ), totals AS (
+         SELECT started.step,
+            started.fiscal_year,
+            started.quarter,
+            started.homes,
+            started.units,
+            started.has_estimated,
+            started.rule_ids,
+            started.lowest_confidence
+           FROM started
+        UNION ALL
+         SELECT event_totals.step,
+            event_totals.fiscal_year,
+            event_totals.quarter,
+            event_totals.homes,
+            event_totals.units,
+            event_totals.has_estimated,
+            event_totals.rule_ids,
+            event_totals.lowest_confidence
+           FROM event_totals
+        )
+ SELECT q.fiscal_year,
+    q.quarter,
+    core.fiscal_quarter_start((q.fiscal_year)::integer, (q.quarter)::integer) AS first_day,
+    core.fiscal_quarter_end((q.fiscal_year)::integer, (q.quarter)::integer) AS last_day,
+    s.step,
+    s.step_order,
+    s.unit,
+    s.data_through,
+        CASE
+            WHEN (s.data_through >= core.fiscal_quarter_end((q.fiscal_year)::integer, (q.quarter)::integer)) THEN 'full'::text
+            WHEN (s.data_through >= core.fiscal_quarter_start((q.fiscal_year)::integer, (q.quarter)::integer)) THEN 'partial'::text
+            ELSE 'none'::text
+        END AS coverage,
+        CASE
+            WHEN (s.data_through >= core.fiscal_quarter_start((q.fiscal_year)::integer, (q.quarter)::integer)) THEN COALESCE(t.homes, (0)::bigint)
+            ELSE NULL::bigint
+        END AS homes,
+        CASE
+            WHEN (s.data_through >= core.fiscal_quarter_start((q.fiscal_year)::integer, (q.quarter)::integer)) THEN COALESCE(t.units, (0)::bigint)
+            ELSE NULL::bigint
+        END AS units,
+    COALESCE(t.has_estimated, false) AS has_estimated_homes,
+    COALESCE(t.rule_ids, '{}'::text[]) AS rule_ids,
+    t.lowest_confidence
+   FROM ((quarters q
+     CROSS JOIN steps s)
+     LEFT JOIN totals t ON (((t.step = s.step) AND (t.fiscal_year = q.fiscal_year) AND (t.quarter = q.quarter))))
+  WITH NO DATA;
+
+
+--
 -- Name: ramp; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
 --
 
@@ -1626,10 +1923,24 @@ CREATE UNIQUE INDEX fuel_key ON mart.fuel USING btree (fiscal_year);
 
 
 --
+-- Name: homes_mix_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX homes_mix_key ON mart.homes_mix USING btree (fiscal_year, dimension, category);
+
+
+--
 -- Name: meta_key; Type: INDEX; Schema: mart; Owner: -
 --
 
 CREATE UNIQUE INDEX meta_key ON mart.meta USING btree (source_key);
+
+
+--
+-- Name: permits_quarterly_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX permits_quarterly_key ON mart.permits_quarterly USING btree (fiscal_year, quarter, COALESCE((borough)::integer, 0));
 
 
 --
@@ -1658,6 +1969,13 @@ CREATE UNIQUE INDEX project_timeline_key ON mart.project_timeline USING btree (p
 --
 
 CREATE INDEX project_timeline_project ON mart.project_timeline USING btree (project_id);
+
+
+--
+-- Name: quarterly_activity_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX quarterly_activity_key ON mart.quarterly_activity USING btree (fiscal_year, quarter, step);
 
 
 --
@@ -1766,4 +2084,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('0003'),
     ('0004'),
     ('0005'),
-    ('0006');
+    ('0006'),
+    ('0007');

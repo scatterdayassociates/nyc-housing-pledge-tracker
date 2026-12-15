@@ -12,6 +12,7 @@ import {
   type TimelineRow,
   type YearlyStartRow,
 } from "@/lib/shape";
+import type { MixRow, PermitQuarterRow, QuarterlyActivityRow } from "@/lib/trends";
 
 function plain<T>(rows: readonly T[]): T[] {
   return rows.map((row) => ({ ...row }));
@@ -585,4 +586,87 @@ export async function getTopProjectIds(limit: number): Promise<string[]> {
     order by max(project_homes) desc nulls last, project_id
     limit ${limit}`;
   return rows.map((r) => r.projectId);
+}
+
+// ---------------------------------------------------------------- quarterly trends and splits
+
+/** Homes reaching each step, by fiscal quarter, from a fiscal year on. */
+export async function getQuarterlyActivity(fromFiscalYear: number): Promise<QuarterlyActivityRow[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<QuarterlyActivityRow[]>`
+    select fiscal_year::int as fiscal_year, quarter::int as quarter, first_day::text as first_day,
+      last_day::text as last_day, step, coverage, homes::int as homes, units::int as units,
+      has_estimated_homes, data_through::text as data_through
+    from mart.quarterly_activity
+    where fiscal_year >= ${fromFiscalYear}
+    order by step_order, fiscal_year, quarter`;
+  return plain(rows);
+}
+
+/** New building permits citywide, every new home, by fiscal quarter and borough. */
+export async function getPermitsByQuarter(fromFiscalYear: number): Promise<PermitQuarterRow[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<PermitQuarterRow[]>`
+    select fiscal_year::int as fiscal_year, quarter::int as quarter, first_day::text as first_day,
+      last_day::text as last_day, borough::int as borough, jobs::int as jobs, homes::int as homes,
+      coverage, data_through::text as data_through
+    from mart.permits_quarterly
+    where fiscal_year >= ${fromFiscalYear}
+    order by fiscal_year, quarter, borough nulls last`;
+  return plain(rows);
+}
+
+/** Homes started by fiscal year, split by income band, channel, zoning path and borough. */
+export async function getHomesMix(fromFiscalYear: number): Promise<MixRow[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<MixRow[]>`
+    select fiscal_year::int as fiscal_year, dimension, category, category_order::int as category_order,
+      homes::int as homes, lowest_confidence
+    from mart.homes_mix
+    where fiscal_year >= ${fromFiscalYear}
+    order by fiscal_year, dimension, category_order`;
+  return plain(rows);
+}
+
+// ---------------------------------------------------------------- community districts
+
+export type DistrictRow = {
+  communityDistrict: number;
+  borough: number;
+  name: string | null;
+  fastTrack: boolean;
+  targetTotal2030: number | null;
+  targetAffordable2030: number | null;
+  startedHomesSincePledge: number;
+  startedHomesLastFiveYears: number;
+  lastFiveFirstFiscalYear: number | null;
+  lastFiveLastFiscalYear: number | null;
+  homesUnderConstruction: number;
+  candidateHomesInReview: number;
+  lowestConfidence: string | null;
+};
+
+/** One row per community district, for the Neighborhoods table. */
+export async function getDistricts(): Promise<DistrictRow[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<DistrictRow[]>`
+    select community_district::int as community_district, borough::int as borough, name, fast_track,
+      target_total_2030::int as target_total_2030, target_affordable_2030::int as target_affordable_2030,
+      started_homes_since_pledge::int as started_homes_since_pledge,
+      started_homes_last_five_years::int as started_homes_last_five_years,
+      last_five_first_fiscal_year::int as last_five_first_fiscal_year,
+      last_five_last_fiscal_year::int as last_five_last_fiscal_year,
+      homes_under_construction::int as homes_under_construction,
+      candidate_homes_in_review::int as candidate_homes_in_review, lowest_confidence
+    from mart.district_progress
+    order by community_district`;
+  return plain(rows);
 }

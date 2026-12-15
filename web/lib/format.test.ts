@@ -4,7 +4,9 @@ import {
   daysBetween,
   duration,
   durationRange,
+  countWord,
   fiscalQuarterLabel,
+  monthSpan,
   fiscalYearLabel,
   fiscalYearsLabel,
   homes,
@@ -39,6 +41,10 @@ describe("format", () => {
     expect(fiscalYearLabel(2027)).toBe("Fiscal Year 2027");
     expect(fiscalQuarterLabel(2027, 1)).toBe("Fiscal Year 2027, first quarter");
     expect(fiscalQuarterLabel(2027, 4)).toBe("Fiscal Year 2027, fourth quarter");
+    expect(monthSpan("2026-07-01", "2026-09-30")).toBe("July to September 2026");
+    expect(countWord(5)).toBe("five");
+    expect(countWord(12)).toBe("12");
+    expect(monthSpan("2026-12-01", "2027-02-28")).toBe("December 2026 to February 2027");
     expect(fiscalYearsLabel(2028, 2030)).toBe("Fiscal Years 2028 to 2030");
     expect(fiscalYearsLabel(2031, 2031)).toBe("Fiscal Year 2031");
     expect(percent(0.25)).toBe("25 percent");

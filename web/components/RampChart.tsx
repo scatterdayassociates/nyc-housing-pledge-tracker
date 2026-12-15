@@ -85,6 +85,7 @@ export function RampChart({
             dx: 4,
             dy: -7,
             fill: "var(--ink-2)",
+            fontFamily: "var(--mono)",
           }),
           Plot.rectY(stacked, {
             x1: (d) => d.fiscalYear - half,

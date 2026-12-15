@@ -39,8 +39,8 @@ function documentLabel(url: string, names: Map<string, string>): string {
 
 function ruleAccent(counts: string): Accent {
   if (counts === "yes") return "brand";
-  if (counts === "no") return "slate";
-  return "magenta";
+  if (counts === "no") return "neutral";
+  return "plum";
 }
 
 /** One missing figure: what it is, why it is missing, and when it should arrive. */
@@ -227,7 +227,9 @@ export default async function MethodologyPage() {
             <p>
               Every figure comes from public sources, pulled every night. The housing agency&apos;s production data on New York City Open Data, by
               building and by project, gives each home&apos;s start, completion, income band and channel. The Department of Buildings&apos; job
-              filings and certificates of occupancy give permits and finish dates. The Department of City Planning&apos;s Zoning Application Portal
+              filings and certificates of occupancy give permits and finish dates; with the Department of City Planning&apos;s Housing Database they
+              also give every new building permit in the city, market-rate homes included, which the tracker shows by quarter and borough as a
+              sign of where building is headed but never counts toward the pledge. The Department of City Planning&apos;s Zoning Application Portal
               and the city&apos;s environmental review records give a project&apos;s first public trace, and Housing Connect lottery listings show
               lease-up. Three kinds of published documents fill the gaps: {PLAN.shortName} sets the yearly targets, the Mayor&apos;s Management
               Report gives the official totals and the count of homes for formerly homeless households, and the program documents cited under each

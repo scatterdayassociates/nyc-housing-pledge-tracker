@@ -247,3 +247,83 @@ Applied to the 494 links queued by milestone 2. They stand for every later revie
     - Each page's heading has more space below it before the introduction: 24 pixels on wider screens.
     - On the Pipeline page, the "Stages as of" date moves into the legend row, so the introduction runs the full width.
     - On Methodology and Sources, every card spans the full width, one per row. Each counting rule is a single row, with its pills on the right.
+
+## Quarterly trends, doughnuts and Neighborhoods (decided December 14, 2026, milestone 7, part 1)
+
+David asked for production by borough, line charts of quarterly production and permits, activity by type and a few doughnuts. The request came after he read a nycuriosity.com article on the Fair Housing Growth Strategy (December 14, 2026). He chose to split the visuals across screens. This becomes milestone 7, part 1. Part 2 is planned separately and keeps the rest of milestone 7: the bottleneck radar, reform scorecard, method notes, admin link review and `/api/revalidate`.
+
+1. **The article's own figures are not used.** It draws on the author's data pages (data.nycuriosity.com), which are not among our sources. Its examples include 43,654 homes in 2025 and the claim that 12 districts built as much as the other 47. The tracker computes its own versions from city data instead. One example: the Neighborhoods screen states how few of the 59 community districts held half the homes started in Fiscal Years 2022 to 2026 (11 on December 14, 2026).
+2. **Placement.**
+   - The Scoreboard gains a "Quarter by quarter" section and a "What the homes look like" section, between the fiscal-year charts and the cards still waiting for data.
+   - The quarter card gains a fifth figure: homes in new building permits in the quarter. That figure covers all new homes, market-rate included, and the card says so.
+   - The Neighborhoods screen carries the borough charts and the community district table. It joins the navigation.
+3. **Activity by type means project milestones by step:** started, permit issued, finished, lottery opened, land use approved and new projects seen. David didn't pick a meaning, and this data was in hand.
+   - The definitions are the same as the quarter card's (`getPeriodActivity`).
+   - Each step's "data through" date is the latest update of its own sources.
+   - Two other readings could come later:
+     - program types, such as new construction compared with preservation;
+     - permit job types: new buildings, alterations that add homes, demolitions. This needs the Housing Database and building department pulls widened beyond new buildings.
+4. **Permits are context, not progress.**
+   - `mart.permits_quarterly` uses `mart.fuel`'s job rules:
+     - one job across sources;
+     - its earliest permit date;
+     - the Housing Database's homes and borough where it has the job;
+     - no withdrawn jobs and no jobs without homes.
+   - Its as-of date is the latest permit date in the data (November 30, 2026).
+   - The first quarter of Fiscal Year 2027 had 9,378 homes permitted, the most since April to June 2022.
+   - The permit charts replace the small Fuel table planned for launch cut 2. `mart.fuel` stays for the pipeline report.
+5. **Fiscal quarters belong to the fiscal-year helper in each language.**
+   - SQL: `core.fiscal_quarter`, with `core.fiscal_quarter_start` and `core.fiscal_quarter_end`.
+   - Python: `pipeline.fiscal.fiscal_quarter`.
+   - Web: `fiscalQuarter`.
+   - The SQL and Python versions are tested against each other for every day from 2013 to 2037.
+   - `core.new_building_jobs` gains each record's borough, through the tested `keys.borough_code`.
+6. **One far-off value doesn't flatten a chart.** When a chart's largest value is more than twice the next, the axis stops a little above the next one (`clipCeiling`, tested). The largest value is drawn at the top with a triangle and labeled off the scale; its figure stays in the table. Today this applies to April to June 2022 (54,287 homes permitted) and to that quarter's income-restricted permits in the small charts. The site gives no reason for the spike, because no cited document explains it. The step charts share one scale.
+7. **Doughnuts.** The chart guidance we follow prefers bars for comparing parts, so the doughnuts follow these rules:
+   - five or six slices at most;
+   - the total in the middle;
+   - each part's name, homes and share printed beside the doughnut;
+   - a two-pixel gap between slices;
+   - a hover title on each slice;
+   - a table of the numbers.
+
+   Shares are whole percents that add up to 100, by the largest remainder. A share that rounds to zero reads "under 1 percent". The doughnuts are plain SVG drawn on the server, from the tested `doughnutArcs`, with no new package. Three sit on the Scoreboard: income band, channel and zoning path. They switch between three periods:
+   - Fiscal Year 2026;
+   - Fiscal Years 2022 to 2026;
+   - since July 1, 2026, disabled with its expected date until the data arrive.
+
+   One more doughnut, by borough, sits on the Neighborhoods screen.
+8. **Colors.** Each borough keeps one color in every chart, and the zoning path and income bands have their own colors. The values changed on December 15, 2026 with the site's colors; see "Colors and chart look" below. Several of these colors sit below 3:1 contrast on white, so each chart prints names and figures and keeps a table.
+9. **The district table waits for the pledge years.** While the production data stop before July 1, 2026, the "started since the pledge began" column is hidden rather than showing 59 zeros, and the table's notes say when it is expected. The Fair Housing Growth Strategy's 2030 targets join the table and the borough bars once they are entered. The article cites the final report (October 2026), and the seed still cites the September draft. Drafting the 59 targets from the final report, with David checking them, remains part of milestone 7.
+
+## Colors and chart look (decided December 15, 2026, at David's request)
+
+David asked for the dashboard's colors to match the look of the charts in the nycuriosity.com article on the Fair Housing Growth Strategy. This replaces the colors set in milestone 6 (the blue, orange and navy in "Web screens, part 1" and "Look, title and the Methodology and Sources page"). Only the look is taken from the article: none of its figures, words or marks.
+
+1. **What the article's charts look like**, measured from the published images on December 15, 2026:
+   - white chart panels with a thin warm border and a cream footer for the source and notes;
+   - warm near-black type, and warm beige gridlines;
+   - a sky blue, an orange and a burnt brown as the series colors;
+   - numbers on axes and labels set in a monospace face;
+   - bold titles in a plain sans-serif.
+2. **The site's colors** (`web/app/globals.css`), each series color checked with the palette validator in light mode on white:
+   - **Page and cards:** a cream page, white cards with a warm border, and a cream footer on every card that cites a source (`CardFooter` in `web/components/Card.tsx`).
+   - **Type:** warm near-black, with a warm gray-brown for secondary text. Links and the "Notes and numbers" toggles are burnt brown.
+   - **Header and headline card:** warm near-black, which is also the site's own color for card edges and for targets drawn on charts.
+   - **City-financed homes:** sky blue. The article's own sky blue is too pale to work as a mark (lightness 0.79 and chroma 0.07, against limits of 0.78 and 0.10), so the site uses the same hue one step deeper. Its contrast on white is 2.4:1, so every chart that uses it prints names and figures and keeps a table.
+   - **Required-share homes:** the article's orange, unchanged.
+   - **Totals that cover both channels:** a deep blue, a darker step of the city-financed blue, as navy was before. The charts of homes started, permits, city record activity and the forecast use it.
+   - **Years before the pledge:** a warm gray, neutral on purpose.
+   - **Goal tiles:** deep blue, burnt brown and plum edges.
+3. **Boroughs, zoning path and income bands:**
+   - **Boroughs:** Brooklyn sky blue, Bronx orange, Queens burnt brown, Manhattan deep blue and Staten Island plum. All five pass the validator against every other borough, not only their neighbors, because the lines cross. Brooklyn and the Bronx, the two largest and the pair whose lines cross, take the two most different hues.
+   - **Shared hues:** Brooklyn and the Bronx share hues with the two channels. Boroughs appear only on the Neighborhoods screen, which shows no channel colors.
+   - **Zoning path:** deep blue for as-of-right and burnt brown for rezoning.
+   - **Income bands:** one sky blue ramp, darkest for the lowest incomes. It passes the validator's ordered-palette checks.
+   - **Gold was tried for a borough and dropped:** it sat too close to the orange.
+4. **Numbers in charts use the system's monospace face,** as the article's do: axis ticks, end labels, off-the-scale labels, doughnut totals and legends, and ranked bar values. No font is added. Words stay in the site's sans-serif. Borough end labels put the value first, then the name.
+5. **Kept from before:**
+   - colored left edges on cards;
+   - the gray zero line, where the article draws an orange one, because orange means required-share homes here;
+   - text in text colors, never a series color.
+

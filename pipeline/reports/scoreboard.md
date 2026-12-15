@@ -1,6 +1,6 @@
 # Scoreboard views
 
-Refreshed on December 13, 2026. Source: Housing agency production data on New York City Open Data, covering starts through June 30, 2026 (published September 30, 2026).
+Refreshed on December 14, 2026. Source: Housing agency production data on New York City Open Data, covering starts through June 30, 2026 (published September 30, 2026).
 
 ## Headline
 
@@ -56,12 +56,12 @@ Open stage spans on the refresh date, new construction only. Starts are known on
 
 | Stage | Projects | Buildings | Homes | Estimated homes | Median days in stage | Homes past the 80th percentile |
 |---|---|---|---|---|---|---|
-| precertification | 23 | 0 | 3,796 | 3,796 | 594 | 638 |
-| land_use_review | 16 | 0 | 2,715 | 2,715 | 125 | 0 |
-| predevelopment | 43 | 0 | 1,824 | 1,824 | 2,007 | 564 |
-| permitting (overlaps) | 11 | 11 | 670 | 0 | 873 | 126 |
-| construction | 183 | 251 | 16,338 | 0 | 576 | 1,872 |
-| lease_up | 132 | 142 | 4,999 | 0 | 162 | 0 |
+| precertification | 23 | 0 | 3,796 | 3,796 | 595 | 638 |
+| land_use_review | 16 | 0 | 2,715 | 2,715 | 126 | 0 |
+| predevelopment | 43 | 0 | 1,824 | 1,824 | 2,008 | 564 |
+| permitting (overlaps) | 11 | 11 | 670 | 0 | 874 | 126 |
+| construction | 183 | 251 | 16,338 | 0 | 577 | 1,872 |
+| lease_up | 132 | 142 | 4,999 | 0 | 163 | 0 |
 
 ## Districts with the most homes started
 
@@ -103,5 +103,8 @@ Homes started in Fiscal Years 2022 to 2026 under rules that count. 0 such homes 
 | `mart.pipeline_now` | 18 |
 | `mart.district_progress` | 59 |
 | `mart.project_timeline` | 45,073 |
+| `mart.quarterly_activity` | 324 |
 | `mart.fuel` | 14 |
+| `mart.permits_quarterly` | 270 |
+| `mart.homes_mix` | 192 |
 | `mart.reconciliation` | 34 |

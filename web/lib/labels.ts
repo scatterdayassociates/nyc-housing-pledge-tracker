@@ -121,3 +121,38 @@ export function targetKindLabel(kind: string): string {
   if (kind === "interpolated") return "Estimated between published targets";
   return "What is left to reach 200,000, spread evenly";
 }
+
+// ---------------------------------------------------------------- income bands, steps and splits
+
+/** Income bands as the housing agency reports them, lowest first, in shares of Area Median Income. */
+export const INCOME_BANDS: Record<string, { name: string; detail: string }> = {
+  "0_30": { name: "Extremely low income", detail: "up to 30 percent of Area Median Income" },
+  "31_50": { name: "Very low income", detail: "31 to 50 percent of Area Median Income" },
+  "51_80": { name: "Low income", detail: "51 to 80 percent of Area Median Income" },
+  "81_120": { name: "Moderate income", detail: "81 to 120 percent of Area Median Income" },
+  "121_165": { name: "Middle income", detail: "121 to 165 percent of Area Median Income" },
+  not_reported: { name: "Not placed in a band", detail: "homes the agency lists outside these income bands" },
+};
+
+/** The steps the quarterly charts follow, in order. */
+export const ACTIVITY_STEPS: Record<string, { name: string; homesLabel: string }> = {
+  started: { name: "Started", homesLabel: "homes started" },
+  first_permit: { name: "Permit issued", homesLabel: "homes in buildings with a first building permit" },
+  finished: { name: "Finished", homesLabel: "homes finished" },
+  lottery_opened: { name: "Lottery opened", homesLabel: "homes opened for lottery applications" },
+  landuse_approved: { name: "Land use approved", homesLabel: "homes approved in land use review" },
+  first_public_trace: { name: "New projects seen", homesLabel: "homes in projects seen for the first time" },
+};
+
+/** The name and an optional short explanation for one category of a split of homes started. */
+export function mixCategoryLabel(dimension: string, category: string): { name: string; detail?: string } {
+  if (dimension === "income_band") return INCOME_BANDS[category] ?? { name: "Not known" };
+  if (dimension === "channel") return category === "unknown" ? { name: "Not known" } : { name: channelTitle(category) };
+  if (dimension === "path") {
+    if (category === "as_of_right") return { name: "As-of-right", detail: "allowed under existing zoning" };
+    if (category === "rezoning") return { name: "Rezoning", detail: "needed a change to the zoning" };
+    return { name: "Not known" };
+  }
+  if (dimension === "borough") return { name: boroughLabel(category === "unknown" ? null : Number(category)) };
+  return { name: category };
+}

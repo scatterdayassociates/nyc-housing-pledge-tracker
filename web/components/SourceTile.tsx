@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import { BestGuessMarker } from "@/components/BestGuessMarker";
-import { Card, type Accent } from "@/components/Card";
+import { Card, CardFooter, type Accent } from "@/components/Card";
 import { SourceLine, SourceNote, type SourceInfo } from "@/components/SourceLine";
 import { Tray } from "@/components/Tray";
 import { isBestGuess } from "@/lib/labels";
@@ -48,13 +48,13 @@ export function SourceTile({
       </p>
       {meta && <p className="text-sm font-medium">{meta}</p>}
       {isBestGuess(confidence) && <BestGuessMarker confidence={confidence!} />}
-      <div className="mt-auto flex flex-col gap-2 pt-1">
+      <CardFooter inset="tile">
         <SourceNote source={source} asOf={asOfShort} />
         <Tray>
           {children && <div className="flex flex-col gap-2">{children}</div>}
           <SourceLine source={source} asOf={asOf} />
         </Tray>
-      </div>
+      </CardFooter>
     </Card>
   );
 }

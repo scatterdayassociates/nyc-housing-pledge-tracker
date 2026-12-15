@@ -105,7 +105,7 @@ async function ProjectContent({ params }: Pick<PageProps<"/projects/[id]">, "par
 
       <Card
         aria-label="Project facts"
-        accent={project.channel === "required_share" ? "required" : project.channel === "city_financed" ? "city" : "slate"}
+        accent={project.channel === "required_share" ? "required" : project.channel === "city_financed" ? "city" : "neutral"}
         className="flex flex-col gap-4 p-5 sm:p-6"
       >
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">

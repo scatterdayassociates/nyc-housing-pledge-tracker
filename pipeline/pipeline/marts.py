@@ -17,7 +17,10 @@ VIEWS = (
     "mart.pipeline_now",
     "mart.district_progress",
     "mart.project_timeline",
+    "mart.quarterly_activity",
     "mart.fuel",
+    "mart.permits_quarterly",
+    "mart.homes_mix",
     "mart.reconciliation",
 )
 

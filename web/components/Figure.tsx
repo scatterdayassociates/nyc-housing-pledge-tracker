@@ -3,7 +3,7 @@
 // the page depends on the chart alone.
 
 import type { ReactNode } from "react";
-import { Card, type Accent } from "@/components/Card";
+import { Card, CardFooter, type Accent } from "@/components/Card";
 import { SourceLine, SourceNote, type SourceInfo } from "@/components/SourceLine";
 import { Tray } from "@/components/Tray";
 
@@ -35,40 +35,42 @@ export function Figure({
   return (
     <Card as="figure" accent={accent} className="flex min-w-0 flex-col gap-3 p-4 sm:p-6">
       <figcaption className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{title}</h2>
         {intro && <div className="text-sm leading-relaxed text-ink sm:text-base">{intro}</div>}
         {legend && <div className="text-xs text-ink-2">{legend}</div>}
       </figcaption>
       {children}
-      <SourceNote source={source} asOf={asOfShort} />
-      <Tray label="Notes and numbers">
-        {notes && <div className="text-ink-2">{notes}</div>}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left tabular-nums">
-            <thead>
-              <tr>
-                {table.columns.map((c) => (
-                  <th key={c} scope="col" className="border-b border-axis px-2 py-1.5 font-semibold whitespace-nowrap">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((row, i) => (
-                <tr key={i} className="border-b border-grid">
-                  {row.map((cell, j) => (
-                    <td key={j} className="px-2 py-1.5 whitespace-nowrap">
-                      {cell}
-                    </td>
+      <CardFooter inset="4">
+        <SourceNote source={source} asOf={asOfShort} />
+        <Tray label="Notes and numbers">
+          {notes && <div className="text-ink-2">{notes}</div>}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left tabular-nums">
+              <thead>
+                <tr>
+                  {table.columns.map((c) => (
+                    <th key={c} scope="col" className="border-b border-axis px-2 py-1.5 font-semibold whitespace-nowrap">
+                      {c}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <SourceLine source={source} asOf={asOf} />
-      </Tray>
+              </thead>
+              <tbody>
+                {table.rows.map((row, i) => (
+                  <tr key={i} className="border-b border-grid">
+                    {row.map((cell, j) => (
+                      <td key={j} className="px-2 py-1.5 whitespace-nowrap">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <SourceLine source={source} asOf={asOf} />
+        </Tray>
+      </CardFooter>
     </Card>
   );
 }

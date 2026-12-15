@@ -1,4 +1,4 @@
-// The home mark and the screens built so far, on the left of a navy bar. On a phone the links fold
+// The home mark and the screens built so far, on the left of a near-black bar. On a phone the links fold
 // into a menu that needs no script. The site's name is the Scoreboard's heading, not repeated here.
 
 import Link from "next/link";
@@ -20,7 +20,7 @@ function HouseMark() {
 
 export function SiteHeader() {
   return (
-    <header className="bg-navy text-white shadow-sm">
+    <header className="bg-brand text-white shadow-sm">
       <div className={`${PAGE_WIDTH} flex items-center gap-4 py-3 md:gap-6`}>
         <Link href="/" aria-label={`${SITE_NAME}: Scoreboard`} title={SITE_NAME} className="shrink-0 rounded-md">
           <HouseMark />

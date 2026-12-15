@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Card, Pill } from "@/components/Card";
+import { Card, CardFooter, Pill } from "@/components/Card";
 import { Definition } from "@/components/Definition";
 import { Expected } from "@/components/Expected";
 import { FanChart } from "@/components/FanChart";
 import { Figure, Key } from "@/components/Figure";
+import { HomesMix } from "@/components/HomesMix";
 import { ProgressLayers, type Layer } from "@/components/ProgressLayers";
+import { QuarterByQuarter } from "@/components/QuarterByQuarter";
 import { RampChart } from "@/components/RampChart";
 import { SourceLine, SourceNote, type SourceInfo } from "@/components/SourceLine";
 import { SourceTile } from "@/components/SourceTile";
@@ -16,9 +18,12 @@ import { confidenceLabel, isBestGuess, targetKindLabel } from "@/lib/labels";
 import {
   getBacktest,
   getForecast,
+  getHomesMix,
   getPeriodActivity,
+  getPermitsByQuarter,
   getPledgeProgressByChannel,
   getProgress,
+  getQuarterlyActivity,
   getRamp,
   getSources,
   getYearlyStarts,
@@ -27,6 +32,7 @@ import {
 } from "@/lib/queries";
 import { addDays, fanSeries, managementReportDeadlines, nextQuarterlyRelease, rampBars, rampTotals } from "@/lib/shape";
 import { PLAN, SITE_NAME } from "@/lib/site";
+import { permitTotals } from "@/lib/trends";
 
 const AVERAGE = 20_000;
 
@@ -40,9 +46,9 @@ function dataAsOf(progress: Progress): string {
 }
 
 /** One figure in the quarter card: the value first on screen, its label and detail under it. */
-function Stat({ value, label, detail }: { value: string; label: ReactNode; detail: ReactNode }) {
+function Stat({ value, label, detail, className = "" }: { value: string; label: ReactNode; detail: ReactNode; className?: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-l-2 border-grid pl-3">
+    <div className={`flex flex-col gap-0.5 border-l-2 border-grid pl-3 ${className}`}>
       <dt className="order-2 text-sm font-medium text-ink">{label}</dt>
       <dd className="order-1 text-3xl font-bold tracking-tight tabular-nums">{value}</dd>
       <dd className="order-3 text-xs leading-relaxed text-ink-2">{detail}</dd>
@@ -75,17 +81,25 @@ export default async function ScoreboardPage() {
   const focus = fiscalQuarter(nextDay < progress.pledgeFirstDay ? progress.pledgeFirstDay : nextDay);
   const focusDays = fiscalQuarterDays(focus.fiscalYear, focus.quarter);
   const focusLabel = fiscalQuarterLabel(focus.fiscalYear, focus.quarter);
-  const activity = await getPeriodActivity(focusDays.first, focusDays.last);
+  const firstPledgeYear = ramp[0]?.fiscalYear ?? progress.baselineFiscalYear + 1;
+  const lastPledgeYear = ramp.at(-1)?.fiscalYear ?? firstPledgeYear + 9;
+  // The quarterly charts and doughnuts start five fiscal years before the pledge, like the ramp.
+  const trendsFrom = firstPledgeYear - 5;
+  const [activity, quarterly, permits, mix] = await Promise.all([
+    getPeriodActivity(focusDays.first, focusDays.last),
+    getQuarterlyActivity(trendsFrom),
+    getPermitsByQuarter(trendsFrom),
+    getHomesMix(trendsFrom),
+  ]);
   const release = nextQuarterlyRelease(progress.dataThrough, progress.dataPublishedOn);
   const focusTarget = ramp.find((r) => r.fiscalYear === focus.fiscalYear);
   const focusForecast = forecast.rows.find((r) => r.fiscalYear === focus.fiscalYear);
+  const focusPermits = permitTotals(permits).find((r) => r.fiscalYear === focus.fiscalYear && r.quarter === focus.quarter);
 
   const production = info(sources.hpd_production_buildings, "Affordable Housing Production by Building");
   const plan = info(sources["seed:targets"], PLAN.name);
   const announcement = info(sources.block_by_block_announcement, "Mayor's Office announcement");
   const awaiting = progress.status === "awaiting_data";
-  const firstPledgeYear = ramp[0]?.fiscalYear ?? progress.baselineFiscalYear + 1;
-  const lastPledgeYear = ramp.at(-1)?.fiscalYear ?? firstPledgeYear + 9;
   const asOf = dataAsOf(progress);
 
   // Progress layers, by channel, on a scale of 0 to the goal.
@@ -158,8 +172,9 @@ export default async function ScoreboardPage() {
     lottery,
     info(sources.landuse_projects, "Zoning Application Portal projects"),
     info(sources.review_projects, "City Environmental Quality Review projects"),
+    ...(focusPermits ? [info(sources.dob_now_filings, "Department of Buildings job filings")] : []),
   ];
-  const retrieved = ["dob_now_certificates", "lottery_buildings", "landuse_projects", "review_projects"]
+  const retrieved = ["dob_now_certificates", "lottery_buildings", "landuse_projects", "review_projects", ...(focusPermits ? ["dob_now_filings"] : [])]
     .map((key) => sources[key]?.retrievedOn)
     .filter((d): d is string => Boolean(d))
     .sort()[0];
@@ -206,7 +221,7 @@ export default async function ScoreboardPage() {
         {/* Headline */}
         <section
           aria-labelledby="headline"
-          className="flex flex-col gap-3 rounded-lg border-l-4 bg-navy p-5 text-white shadow-md sm:p-7"
+          className="flex flex-col gap-3 rounded-lg border-l-4 bg-brand p-5 text-white shadow-md sm:p-7"
           style={{ borderLeftColor: "var(--city)" }}
         >
           {awaiting ? (
@@ -389,8 +404,16 @@ export default async function ScoreboardPage() {
                 </>
               }
             />
+            {focusPermits && (
+              <Stat
+                className="sm:col-span-2"
+                value={homes(focusPermits.homes)}
+                label={`homes in new building permits${focusPermits.coverage === "partial" ? " so far" : ""}`}
+                detail={`${homes(focusPermits.jobs)} new buildings received their first building permit. This counts every new home, market-rate included.`}
+              />
+            )}
           </dl>
-          <div className="mt-auto flex flex-col gap-2">
+          <CardFooter inset="5">
             <SourceNote source={activitySources} asOf={retrieved ? `Records retrieved ${date(retrieved)}` : "Not yet retrieved"} />
             <Tray>
               <p>
@@ -402,10 +425,16 @@ export default async function ScoreboardPage() {
                 Approvals and first filings come from the Department of City Planning&apos;s Zoning Application Portal and the city&apos;s
                 environmental review records. These projects feed the pipeline and the forecast, and their homes count only once they start.
               </p>
+              {focusPermits && (
+                <p>
+                  Permits come from the Department of Buildings&apos; job filings, updated daily. They count every new home in a new building,
+                  market-rate included, so they show where building is headed rather than progress toward the pledge.
+                </p>
+              )}
               <p>Records filed late can still add to these counts.</p>
               <SourceLine source={activitySources} asOf={retrieved ? `Records retrieved ${date(retrieved)}.` : "Not yet retrieved."} />
             </Tray>
-          </div>
+          </CardFooter>
         </Card>
       </div>
 
@@ -488,11 +517,11 @@ export default async function ScoreboardPage() {
             }
             legend={
               <span className="flex flex-wrap gap-x-4 gap-y-1">
-                <Key swatch="bg-brand/20">
+                <Key swatch="bg-total/20">
                   <Definition term="forecast_range">8 in 10 simulated outcomes</Definition>
                 </Key>
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="inline-block h-0.5 w-4 bg-brand" /> Middle estimate
+                  <span aria-hidden="true" className="inline-block h-0.5 w-4 bg-total" /> Middle estimate
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="inline-block w-4 border-t-2 border-dashed border-ink-2" /> Yearly targets added up
@@ -537,6 +566,30 @@ export default async function ScoreboardPage() {
         )}
       </div>
 
+      <QuarterByQuarter
+        activity={quarterly}
+        permits={permits}
+        sources={sources}
+        firstPledgeYear={firstPledgeYear}
+        fromFiscalYear={trendsFrom}
+        focus={focus}
+        quarterTarget={focusTarget ? { fiscalYear: focus.fiscalYear, yearTarget: focusTarget.targetHomes } : null}
+        expectedOn={release?.expectedOn ?? null}
+        production={production}
+        productionAsOf={asOf}
+        productionAsOfShort={asOfShort}
+      />
+
+      <HomesMix
+        rows={mix}
+        firstPledgeYear={firstPledgeYear}
+        pledgeFirstDay={progress.pledgeFirstDay}
+        expectedOn={release?.expectedOn ?? null}
+        production={production}
+        productionAsOf={asOf}
+        productionAsOfShort={asOfShort}
+      />
+
       {/* Progress and goal tiles */}
       <section aria-labelledby="goals" className="flex flex-col gap-4">
         <h2 id="goals" className="text-lg font-semibold tracking-tight">
@@ -555,7 +608,7 @@ export default async function ScoreboardPage() {
             </p>
           </div>
           <ProgressLayers layers={layers} goal={progress.goalHomes} />
-          <div className="mt-auto flex flex-col gap-2">
+          <CardFooter inset="5">
             <SourceNote source={[production, lottery]} asOf={asOfShort} />
             <Tray>
               {awaiting && <Expected on={release?.expectedOn}>{releaseWhy}</Expected>}
@@ -565,11 +618,11 @@ export default async function ScoreboardPage() {
               </p>
               <SourceLine source={[production, lottery]} asOf={asOf} />
             </Tray>
-          </div>
+          </CardFooter>
         </Card>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <SourceTile
-            accent="violet"
+            accent="deep"
             label={<Definition term="deeply_affordable">Deeply affordable homes started</Definition>}
             value={awaiting ? "Waiting for data" : range(progress.deeplyAffordableLow, progress.deeplyAffordableHigh)}
             pending={awaiting}
@@ -582,7 +635,7 @@ export default async function ScoreboardPage() {
             <p>Shown as a range because the data groups incomes in bands that cross the line.</p>
           </SourceTile>
           <SourceTile
-            accent="aqua"
+            accent="brown"
             label={<Definition term="formerly_homeless">Homes for formerly homeless households</Definition>}
             value={progress.formerlyHomelessHomes != null ? homes(progress.formerlyHomelessHomes) : "Waiting for data"}
             pending={progress.formerlyHomelessHomes == null}
@@ -632,7 +685,7 @@ export default async function ScoreboardPage() {
             <p>This is a separate pledge from the new homes.</p>
           </SourceTile>
           <SourceTile
-            accent="magenta"
+            accent="plum"
             label="The city's own count would add"
             value={awaiting ? "Waiting for data" : homesWord(progress.downPaymentAssistanceHomes)}
             pending={awaiting}

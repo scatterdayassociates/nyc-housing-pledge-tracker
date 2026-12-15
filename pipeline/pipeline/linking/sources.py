@@ -100,6 +100,7 @@ def jobs_from_now(raw: pd.DataFrame) -> pd.DataFrame:
         {
             "dataset_key": "dob_now_filings",
             "record_key": first.record_key,
+            "borough": first.borough.map(keys.borough_code).astype("Int64"),
             "bin": first.bin.map(keys.clean_bin),
             "bbl": [
                 keys.bbl(b, bl, lo)
@@ -126,6 +127,7 @@ def jobs_from_legacy(raw: pd.DataFrame) -> pd.DataFrame:
             "job_number": df.job__.map(keys.job_number),
             "dataset_key": "dob_legacy_filings",
             "record_key": df.record_key,
+            "borough": df.borough.map(keys.borough_code).astype("Int64"),
             "bin": df.bin__.map(keys.clean_bin),
             "bbl": [
                 keys.bbl(b, bl, lo) for b, bl, lo in zip(df.borough, df.block, df.lot, strict=True)
@@ -153,6 +155,7 @@ def jobs_from_housing_database(raw: pd.DataFrame) -> pd.DataFrame:
             "job_number": df.job_number.map(keys.job_number),
             "dataset_key": "housing_database",
             "record_key": df.record_key,
+            "borough": df.boro.map(keys.borough_code).astype("Int64"),
             "bin": df.bin.map(keys.clean_bin),
             "bbl": df.bbl.map(keys.clean_bbl),
             "filed": _dates(df.datefiled),

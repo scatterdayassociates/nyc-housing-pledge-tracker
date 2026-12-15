@@ -1,21 +1,22 @@
-// A white card with a colored left edge. The edge names what the card is about: navy ("brand")
-// for the site's own figures, a channel's hue for one channel, and the goal tiles' own hues.
+// A white card with a colored left edge. The edge names what the card is about: near-black
+// ("brand") for the site's own figures, a channel's hue for one channel, and the goal tiles' own
+// hues. A card that cites its source ends in a cream footer, as the article's charts do.
 
 import type { CSSProperties, ReactNode } from "react";
 
-export type Accent = "brand" | "city" | "required" | "violet" | "aqua" | "magenta" | "slate";
+export type Accent = "brand" | "city" | "required" | "deep" | "brown" | "plum" | "neutral";
 
 const EDGE: Record<Accent, string> = {
   brand: "var(--brand)",
   city: "var(--city)",
   required: "var(--required)",
-  violet: "var(--violet)",
-  aqua: "var(--aqua)",
-  magenta: "var(--magenta)",
-  slate: "var(--slate)",
+  deep: "var(--deep)",
+  brown: "var(--brown)",
+  plum: "var(--plum)",
+  neutral: "var(--neutral)",
 };
 
-export const CARD = "rounded-lg border border-l-4 border-grid bg-surface shadow-[0_1px_3px_rgb(15_23_42/0.07)]";
+export const CARD = "rounded-lg border border-l-4 border-grid bg-surface shadow-[0_1px_2px_rgb(26_19_8/0.05)]";
 
 export function edgeStyle(accent: Accent): CSSProperties {
   return { borderLeftColor: EDGE[accent] };
@@ -41,6 +42,25 @@ export function Card({
     <Tag id={id} className={`${CARD} ${className}`} style={edgeStyle(accent)} {...aria}>
       {children}
     </Tag>
+  );
+}
+
+// The footer runs to the card's edges, so its negative margins match the card's own padding.
+const FOOTER_EDGES = {
+  "4": "-mx-4 -mb-4 px-4 sm:-mx-6 sm:-mb-6 sm:px-6",
+  "5": "-mx-5 -mb-5 px-5 sm:-mx-6 sm:-mb-6 sm:px-6",
+  tile: "-mx-4 -mb-4 px-4 sm:-mx-5 sm:-mb-5 sm:px-5",
+} as const;
+
+/**
+ * The cream band at the foot of a card, for its source line and tray. `inset` names the card's
+ * padding: "4" for p-4 sm:p-6, "5" for p-5 sm:p-6 and "tile" for p-4 sm:p-5.
+ */
+export function CardFooter({ inset, children }: { inset: keyof typeof FOOTER_EDGES; children: ReactNode }) {
+  return (
+    <div className={`mt-auto flex flex-col gap-2 rounded-br-[7px] border-t border-grid bg-footer pt-3 pb-1 ${FOOTER_EDGES[inset]}`}>
+      {children}
+    </div>
   );
 }
 

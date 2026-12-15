@@ -1,35 +1,68 @@
 @import "tailwindcss";
 
 /*
-  Colors. The two channel hues and the orange's contrast come from the data-visualization palette
-  (validated December 13, 2026): every orange mark also carries a text label or sits beside a table.
-  Gray marks the years before the pledge and is neutral on purpose. Navy is the site's own color:
-  the header, the headline card, card edges and totals that cover both channels. Each card's left
-  edge names what it is about: navy for the site's figures, a channel's hue for one channel, and
-  violet, aqua and magenta for the three goal tiles that have no chart of their own.
+  Colors, December 15, 2026, at David's request: the look of the charts in the nycuriosity.com
+  article on the Fair Housing Growth Strategy. White chart cards with a warm border and a cream
+  footer for the source, warm near-black type, beige gridlines, a sky blue, an orange and a burnt
+  brown. Every series color was checked with the data-visualization palette validator (light mode,
+  white surface):
+  - The article's own sky blue (#89c4e2) is too pale to pass as a mark (lightness 0.79, chroma
+    0.07), so city-financed homes take the same hue one step deeper (#5eaedf). Its contrast on
+    white is 2.4:1, so every chart that uses it prints names and figures and keeps a table.
+  - Required-share homes take the article's orange (#f26422) unchanged.
+  - Gray marks the years before the pledge and is neutral on purpose, warmed to match.
+  - Near-black is the site's own color: the header, the headline card, card edges and the targets
+    drawn on charts.
+  - Deep blue marks totals that cover both channels, a darker step of the city-financed blue, as
+    navy did before.
+  - Each card's left edge names what it is about: near-black for the site's figures, a channel's
+    hue for one channel, and deep blue, burnt brown and plum for the three goal tiles that have no
+    chart of their own.
 */
 :root {
   color-scheme: light;
   --surface: #ffffff;
-  --page: #f1f4f9;
-  --ink: #0f172a;
-  --ink-2: #475569;
-  --grid: #e2e8f0;
-  --axis: #cbd5e1;
-  --city: #257de0;
-  --city-wash: #d9e8fb;
-  --required: #f47230;
-  --required-wash: #fde3d6;
-  --before: #8792a6;
-  --before-wash: #e2e6ee;
-  --accent-ink: #1757ac;
-  --navy: #0b2545;
-  --brand: #0e3d7e;
-  --brand-wash: #dbe6f5;
-  --violet: #6a4ce2;
-  --aqua: #00b894;
-  --magenta: #e24d8b;
-  --slate: #94a3b8;
+  --page: #f5f1e9;
+  --footer: #faf6f1;
+  --ink: #1a1308;
+  --ink-2: #6b5c4a;
+  --grid: #e6e1d6;
+  --axis: #cfc7b8;
+  --city: #5eaedf;
+  --city-wash: #d9ecf8;
+  --required: #f26422;
+  --required-wash: #fddccb;
+  --before: #998d7c;
+  --before-wash: #ebe6dd;
+  --accent-ink: #a54d00;
+  --brand: #1a1308;
+  --brand-wash: #f1ebe1;
+  --total: #2176a8;
+  --deep: #2176a8;
+  --brown: #a54d00;
+  --plum: #793b6d;
+  --neutral: #b3a999;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /*
+    Splits of homes started, from the same family (validated December 15, 2026). The five boroughs
+    pass against every other borough, not only their neighbors, because lines cross: Brooklyn and
+    the Bronx, the two largest, take the two most different hues. The zoning path takes deep blue
+    and burnt brown, kept apart from the channel doughnut beside it. Income bands are ordered, so
+    they take one sky blue ramp, darkest for the lowest incomes.
+  */
+  --borough-1: #2176a8;
+  --borough-2: #f26422;
+  --borough-3: #5eaedf;
+  --borough-4: #a54d00;
+  --borough-5: #793b6d;
+  --path-as-of-right: #2176a8;
+  --path-rezoning: #a54d00;
+  --band-1: #00436c;
+  --band-2: #005f8b;
+  --band-3: #297daa;
+  --band-4: #4b9bca;
+  --band-5: #6bbbeb;
 }
 
 @theme inline {
@@ -46,10 +79,12 @@
   --color-before: var(--before);
   --color-before-wash: var(--before-wash);
   --color-accent-ink: var(--accent-ink);
-  --color-navy: var(--navy);
   --color-brand: var(--brand);
   --color-brand-wash: var(--brand-wash);
+  --color-footer: var(--footer);
+  --color-total: var(--total);
   --font-sans: var(--font-inter);
+  --font-mono: var(--mono);
 }
 
 @layer base {
@@ -89,11 +124,15 @@
   background: rgb(0 0 0 / 0.2);
 }
 
-/* Charts drawn by Observable Plot inherit the page's type and colors. */
+/* Charts drawn by Observable Plot inherit the page's type and colors; their numbers are set in a
+   monospace face, as in the article's charts. */
 .plot-frame svg {
   font-family: inherit;
   font-size: 12px;
   overflow: visible;
+}
+.plot-frame g[aria-label$="tick label"] {
+  font-family: var(--mono);
 }
 .plot-frame [aria-label="tip"] {
   font-size: 13px;

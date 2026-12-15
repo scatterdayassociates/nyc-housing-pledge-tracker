@@ -80,6 +80,10 @@ export const GLOSSARY = {
     term: "As-of-right",
     text: "A project allowed under the zoning already in place, so it needs building permits but no land use vote.",
   },
+  fast_track: {
+    term: "Fast Track district",
+    text: "One of 12 community districts where, from January 1, 2027, eligible rezoning proposals that create affordable housing get a 90-day public review, under the Mayor's Office announcement of October 1, 2026.",
+  },
   candidate: {
     term: "Candidate project",
     text: "A project in the public record, such as a rezoning or an environmental review, that has not started yet. Candidates are in the pipeline and the forecast but are not counted as started.",

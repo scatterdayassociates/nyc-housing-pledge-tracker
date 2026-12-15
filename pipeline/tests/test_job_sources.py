@@ -63,6 +63,9 @@ def test_job_parsers_read_proposed_homes_as_whole_numbers():
         )  # fmt: skip
     )
     assert database.proposed_homes.tolist() == [12]
+    # Each source names the borough its own way: a name in the building department's systems,
+    # a digit in the Housing Database.
+    assert now.borough.tolist() == [3, 3] and database.borough.tolist() == [3]
     old = database.assign(
         record_key="d", job_number="999", filed=pd.Timestamp("2009-03-01"), permit=pd.NaT
     )
@@ -73,3 +76,44 @@ def test_job_parsers_read_proposed_homes_as_whole_numbers():
     assert stored.set_index("record_key").loc["b", "is_withdrawn"]
     # Jobs filed and permitted before Fiscal Year 2014 are never shown, so they aren't stored.
     assert sorted(stored.record_key) == ["a", "b", "c", "e"]
+
+
+def test_legacy_jobs_keep_their_borough():
+    legacy = sources.jobs_from_legacy(
+        pd.DataFrame(
+            [
+                {
+                    "record_key": "f",
+                    "job__": "520000001",
+                    "borough": "STATEN ISLAND",
+                    "block": "1",
+                    "lot": "1",
+                    "bin__": "5000001",
+                    "house__": "1",
+                    "street_name": "MAIN STREET",
+                    "job_status": "R",
+                    "job_status_descrp": "PERMIT ISSUED - ENTIRE JOB/WORK",
+                    "pre__filing_date": "01/05/2020",
+                    "fully_permitted": "06/01/2020",
+                    "proposed_dwelling_units": "4",
+                },
+                {
+                    "record_key": "g",
+                    "job__": "120000002",
+                    "borough": "",
+                    "block": "1",
+                    "lot": "2",
+                    "bin__": "1000002",
+                    "house__": "2",
+                    "street_name": "MAIN STREET",
+                    "job_status": "R",
+                    "job_status_descrp": "PERMIT ISSUED - ENTIRE JOB/WORK",
+                    "pre__filing_date": "01/05/2020",
+                    "fully_permitted": None,
+                    "proposed_dwelling_units": "2",
+                },
+            ]
+        )  # fmt: skip
+    )
+    boroughs = legacy.set_index("record_key").borough
+    assert boroughs["f"] == 5 and pd.isna(boroughs["g"])  # a blank borough stays unknown

@@ -170,7 +170,7 @@ def _clean(value):
 
 JOB_COLUMNS = [
     "job_number", "dataset_key", "record_key", "filed_on", "first_permit_on", "is_withdrawn",
-    "proposed_homes",
+    "proposed_homes", "borough",
 ]  # fmt: skip
 
 
@@ -180,7 +180,7 @@ JOBS_FROM = pd.Timestamp("2013-07-01")
 
 def new_building_jobs(jobs: pd.DataFrame) -> pd.DataFrame:
     """New building job records citywide, filed or permitted since Fiscal Year 2014, for the
-    fuel view (one row per source record)."""
+    fuel and quarterly permit views (one row per source record), each with its borough."""
     frame = jobs.rename(
         columns={"filed": "filed_on", "permit": "first_permit_on", "withdrawn": "is_withdrawn"}
     ).drop_duplicates(["dataset_key", "record_key"])

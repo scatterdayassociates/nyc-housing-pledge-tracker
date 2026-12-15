@@ -61,6 +61,20 @@ export function fiscalQuarterLabel(fy: number, quarter: 1 | 2 | 3 | 4): string {
   return `Fiscal Year ${fy}, ${["first", "second", "third", "fourth"][quarter - 1]} quarter`;
 }
 
+/** ("2026-07-01", "2026-09-30") -> "July to September 2026"; a span across two years names both. */
+export function monthSpan(firstIso: string, lastIso: string): string {
+  const [y1, m1] = parts(firstIso);
+  const [y2, m2] = parts(lastIso);
+  return y1 === y2 ? `${MONTHS[m1 - 1]} to ${MONTHS[m2 - 1]} ${y2}` : `${MONTHS[m1 - 1]} ${y1} to ${MONTHS[m2 - 1]} ${y2}`;
+}
+
+const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** 5 -> "five"; numbers above ten stay as figures. */
+export function countWord(n: number): string {
+  return COUNT_WORDS[n] ?? homes(n);
+}
+
 /** (2028, 2030) -> "Fiscal Years 2028 to 2030". */
 export function fiscalYearsLabel(first: number, last: number): string {
   return first === last ? fiscalYearLabel(first) : `Fiscal Years ${first} to ${last}`;

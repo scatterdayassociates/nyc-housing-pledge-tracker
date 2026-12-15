@@ -317,3 +317,103 @@ def test_marts_run_refuses_after_a_stopped_reconciliation(conn):
     conn.commit()
     with pytest.raises(marts.NotReconciled):
         marts.run(conn)
+
+
+def dataset_updated(conn, dataset_key: str, when: date):
+    conn.execute(
+        "insert into raw.dataset_runs (dataset_key, mode, status, source_updated_at) "
+        "values (%s, 'full', 'success', %s)",
+        (dataset_key, f"{when.isoformat()} 15:00:00-05"),
+    )
+
+
+def test_quarterly_activity_counts_each_step_by_fiscal_quarter(conn):
+    base(conn)
+    b1 = "hpd-1-1"
+    milestone(conn, "hpd-1", b1, "finished", date(2026, 8, 15), dataset="dob_now_certificates")
+    milestone(conn, "hpd-1", b1, "first_permit", date(2024, 6, 1), dataset="dob_now_filings")
+    milestone(conn, "hpd-1", b1, "occupied", date(2026, 9, 1), estimated=True)
+    milestone(conn, "zap-1", None, "landuse_approved", date(2026, 8, 1), dataset="landuse_projects")
+    dataset_updated(conn, "dob_now_filings", date(2026, 11, 30))
+    dataset_updated(conn, "landuse_projects", date(2026, 11, 5))
+    refresh(conn)
+    rows = {
+        (r[0], r[1], r[2]): r[3:]
+        for r in conn.execute(
+            "select step, fiscal_year, quarter, coverage, homes, units, has_estimated_homes "
+            "from mart.quarterly_activity"
+        ).fetchall()
+    }
+    # Started homes follow the scoreboard's rules: no down payment assistance, no preservation.
+    assert rows[("started", 2026, 2)] == ("full", 100, 1, False)
+    assert rows[("started", 2026, 3)] == ("full", 0, 0, False)
+    assert rows[("started", 2026, 4)] == ("full", 50, 1, False)
+    started_2026 = sum(v[1] for k, v in rows.items() if k[0] == "started" and k[1] == 2026)
+    scoreboard_2026 = conn.execute(
+        "select sum(started_homes) from mart.scoreboard_fy where fiscal_year = 2026 and counts = 'yes'"
+    ).fetchone()[0]
+    assert started_2026 == scoreboard_2026 == 150
+    # The production data stop at June 30, 2026: the pledge's first quarter has no starts yet.
+    assert rows[("started", 2027, 1)] == ("none", None, None, False)
+    assert rows[("finished", 2027, 1)] == ("full", 100, 1, False)
+    assert rows[("first_permit", 2024, 4)] == ("full", 100, 1, False)
+    assert rows[("first_permit", 2027, 2)][0] == "partial"
+    # Candidate homes are estimated from the project's size; estimated dates are left out.
+    assert rows[("landuse_approved", 2027, 1)] == ("full", 80, 1, True)
+    assert ("occupied", 2027, 1) not in rows
+
+
+def test_permits_quarterly_counts_each_job_once_by_borough(conn):
+    base(conn)
+    jobs = [
+        ("100", "dob_now_filings", "a", date(2025, 8, 1), date(2026, 1, 10), False, 10, 3),
+        ("100", "housing_database", "b", date(2025, 7, 20), None, False, 12, 3),
+        ("200", "dob_legacy_filings", "c", date(2025, 9, 1), date(2025, 11, 1), True, 40, 1),
+        ("400", "dob_now_filings", "e", date(2025, 6, 30), date(2025, 12, 1), False, 5, 2),
+        ("500", "dob_legacy_filings", "f", date(2025, 1, 1), date(2026, 2, 20), False, 7, None),
+    ]
+    for job in jobs:
+        conn.execute(
+            "insert into core.new_building_jobs (job_number, dataset_key, record_key, filed_on, "
+            "first_permit_on, is_withdrawn, proposed_homes, borough) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s)",
+            job,
+        )
+    refresh(conn)
+    rows = conn.execute(
+        "select fiscal_year, quarter, borough, jobs, homes, coverage, data_through "
+        "from mart.permits_quarterly where homes > 0 order by fiscal_year, quarter, borough"
+    ).fetchall()
+    assert rows == [
+        (2026, 2, 2, 1, 5, "full", date(2026, 2, 20)),
+        (2026, 3, 3, 1, 12, "partial", date(2026, 2, 20)),
+        (2026, 3, None, 1, 7, "partial", date(2026, 2, 20)),
+    ]
+    # Every quarter lists the five boroughs; jobs with no borough appear only where they exist.
+    per_quarter = conn.execute(
+        "select count(*) filter (where borough is not null), count(*) filter (where borough is null) "
+        "from mart.permits_quarterly where fiscal_year = 2026 and quarter = 2"
+    ).fetchone()
+    assert per_quarter == (5, 0)
+    fuel = conn.execute("select homes_permitted from mart.fuel where fiscal_year = 2026").fetchone()
+    assert fuel[0] == 24 == sum(r[4] for r in rows)
+
+
+def test_homes_mix_splits_add_up_to_the_scoreboard(conn):
+    base(conn)
+    conn.execute("update core.projects set borough = community_district / 100")
+    refresh(conn)
+    mix = {}
+    for dimension, category, homes in conn.execute(
+        "select dimension, category, homes from mart.homes_mix where fiscal_year = 2026 "
+        "order by dimension, category_order"
+    ).fetchall():
+        mix.setdefault(dimension, {})[category] = homes
+    assert mix["income_band"] == {
+        "0_30": 20, "31_50": 30, "51_80": 40, "81_120": 0, "121_165": 0, "not_reported": 60,
+    }  # fmt: skip
+    assert mix["channel"] == {"city_financed": 100, "required_share": 50}
+    assert mix["path"] == {"as_of_right": 150}
+    assert mix["borough"] == {"1": 50, "3": 100}
+    for parts in mix.values():
+        assert sum(parts.values()) == 150
