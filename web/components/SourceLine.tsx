@@ -3,6 +3,16 @@
 
 export type SourceInfo = { name: string; publisher?: string | null; url?: string | null };
 
+/** A source the database lists, by key, or its plain name when the database doesn't have it yet. */
+export function sourceInfo(
+  sources: Record<string, { name: string; publisher: string | null; url: string | null }>,
+  key: string,
+  fallback: string,
+): SourceInfo {
+  const s = sources[key];
+  return s ? { name: s.name, publisher: s.publisher, url: s.url } : { name: fallback };
+}
+
 /** The publisher, unless the dataset's own name already starts with it. */
 export function publisherPrefix(publisher: string | null | undefined, name: string): string {
   return publisher && !name.startsWith(publisher) ? `${publisher}, ` : "";

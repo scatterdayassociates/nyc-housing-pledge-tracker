@@ -4,7 +4,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
-export type Accent = "brand" | "city" | "required" | "deep" | "brown" | "plum" | "neutral";
+export type Accent = "brand" | "city" | "required" | "deep" | "brown" | "plum" | "neutral" | "flag";
 
 const EDGE: Record<Accent, string> = {
   brand: "var(--brand)",
@@ -14,6 +14,7 @@ const EDGE: Record<Accent, string> = {
   brown: "var(--brown)",
   plum: "var(--plum)",
   neutral: "var(--neutral)",
+  flag: "var(--flag)",
 };
 
 export const CARD = "rounded-lg border border-l-4 border-grid bg-surface shadow-[0_1px_2px_rgb(26_19_8/0.05)]";
@@ -65,12 +66,14 @@ export function CardFooter({ inset, children }: { inset: keyof typeof FOOTER_EDG
 }
 
 /** A small rounded label, for a status or a rule's confidence. */
-export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "dark" }) {
+export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "dark" | "flag" }) {
   const style =
     tone === "brand"
       ? "bg-brand-wash text-brand"
       : tone === "dark"
         ? "bg-white/15 text-white"
-        : "bg-page text-ink-2 ring-1 ring-grid";
+        : tone === "flag"
+          ? "bg-flag-wash text-flag ring-1 ring-flag/30"
+          : "bg-page text-ink-2 ring-1 ring-grid";
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${style}`}>{children}</span>;
 }

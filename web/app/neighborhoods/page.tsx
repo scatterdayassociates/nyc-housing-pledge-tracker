@@ -8,12 +8,13 @@ import { Doughnut } from "@/components/Doughnut";
 import { Figure } from "@/components/Figure";
 import { doughnutParts, partsTable } from "@/components/HomesMix";
 import { RankedBars } from "@/components/RankedBars";
-import { SourceLine, SourceNote, type SourceInfo } from "@/components/SourceLine";
+import { SourceLine, SourceNote, sourceInfo as info } from "@/components/SourceLine";
+import { DistrictMap, mapLegend, type MapDistrict } from "@/components/DistrictMap";
 import { Tray } from "@/components/Tray";
 import { countWord, date, fiscalYearLabel, fiscalYearsLabel, homes, homesWord } from "@/lib/format";
 import { boroughLabel, districtLabel } from "@/lib/labels";
 import { BOROUGH_COLORS } from "@/lib/palette";
-import { getDistricts, getHomesMix, getPermitsByQuarter, getProgress, getSources, type DistrictRow, type Source } from "@/lib/queries";
+import { getDistricts, getHomesMix, getPermitsByQuarter, getProgress, getSources, type DistrictRow } from "@/lib/queries";
 import { nextQuarterlyRelease } from "@/lib/shape";
 import { pageTitle } from "@/lib/site";
 import {
@@ -29,11 +30,6 @@ import {
 } from "@/lib/trends";
 
 export const metadata: Metadata = { title: pageTitle("Neighborhoods") };
-
-function info(sources: Record<string, Source>, key: string, fallback: string): SourceInfo {
-  const s = sources[key];
-  return s ? { name: s.name, publisher: s.publisher, url: s.url } : { name: fallback };
-}
 
 export default function NeighborhoodsPage(props: PageProps<"/neighborhoods">) {
   return (
@@ -265,6 +261,18 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
   ];
   const startsAsOf = progress?.dataThrough ? `Starts through ${date(progress.dataThrough)}` : "Not yet published";
   const asOf = hasTargets ? `${startsAsOf}; 2030 targets as published in October 2026` : startsAsOf;
+  const mapDistricts: MapDistrict[] = districts.map((d) => ({
+    communityDistrict: d.communityDistrict,
+    borough: d.borough,
+    fastTrack: d.fastTrack,
+    homes: d.startedHomesLastFiveYears,
+  }));
+  const legend = mapLegend(mapDistricts);
+  const mapSources = [
+    info(sources, "hpd_production_buildings", "Affordable Housing Production by Building"),
+    info(sources, "community_districts", "Community Districts"),
+    info(sources, "fast_track_announcement", "Affordable Housing Fast Track districts announcement"),
+  ];
   const fastTrackTarget = fastTrack.reduce((sum, d) => sum + (d.targetAffordable2030 ?? 0), 0);
   const fastTrackStarted = fastTrack.reduce((sum, d) => sum + d.startedHomesLastFiveYears, 0);
 
@@ -292,6 +300,47 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
       <h2 id="districts-title" className="text-lg font-semibold tracking-tight">
         Community districts
       </h2>
+      <Figure
+        title={`Homes started by community district, ${window}`}
+        intro={
+          <>
+            Darker districts started more income-restricted homes. The 12 <Definition term="fast_track">Fast Track districts</Definition> are
+            outlined. Choose a district to go to its row in the table below.
+          </>
+        }
+        legend={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {legend.map((l) => (
+              <span key={l.label} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="inline-block size-3 rounded-sm ring-1 ring-grid" style={{ background: l.fill }} />
+                {l.label}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="inline-block size-3 rounded-sm border-2 border-ink" />
+              Fast Track district
+            </span>
+          </span>
+        }
+        notes={
+          <p>
+            Homes are counted at their start, under the counting rules that count toward the pledge, in the community district the housing
+            agency lists for the project&apos;s buildings. The shades split the districts that started any homes into five groups of about equal size. Shapes are simplified
+            for the screen; parks, airports and other areas outside the 59 districts are left blank.
+          </p>
+        }
+        table={{
+          columns: ["Homes started", "Districts"],
+          rows: legend.map((l) => [l.label, String(l.count)]),
+        }}
+        source={mapSources}
+        asOf={`${startsAsOf}.`}
+        asOfShort={`${startsAsOf}.`}
+      >
+        <div className="mx-auto w-full max-w-[760px]">
+          <DistrictMap districts={mapDistricts} period={window} />
+        </div>
+      </Figure>
       <Card className="flex flex-col gap-4 p-5 sm:p-6">
         <p className="text-sm leading-relaxed sm:text-base">
           {half != null && (
@@ -318,7 +367,7 @@ async function Districts({ searchParams }: Pick<PageProps<"/neighborhoods">, "se
             </thead>
             <tbody>
               {rows.map((d: DistrictRow) => (
-                <tr key={d.communityDistrict} className="border-b border-grid">
+                <tr key={d.communityDistrict} id={`cd-${d.communityDistrict}`} className="scroll-mt-24 border-b border-grid">
                   <th scope="row" className="px-2 py-1.5 text-left font-medium whitespace-nowrap">
                     {districtLabel(d.communityDistrict, d.borough)} {d.fastTrack && <Pill tone="brand">Fast Track</Pill>}
                   </th>

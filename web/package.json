@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@observablehq/plot": "^0.6.19",
+    "d3-geo": "^3.1.2",
     "next": "16.5.0",
     "postgres": "^4.2.0",
     "react": "19.3.1",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/d3-geo": "^3.1.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

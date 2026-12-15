@@ -7,7 +7,7 @@ import { Tray } from "@/components/Tray";
 import { StageConveyor } from "@/components/StageConveyor";
 import { date, duration, homes } from "@/lib/format";
 import { stageLabel } from "@/lib/labels";
-import { getPipeline, getSources } from "@/lib/queries";
+import { getBottlenecks, getPipeline, getSources } from "@/lib/queries";
 import { pipelineStages } from "@/lib/shape";
 import { pageTitle } from "@/lib/site";
 
@@ -16,7 +16,8 @@ export const metadata: Metadata = { title: pageTitle("Pipeline") };
 const SOURCE_KEYS = ["hpd_production_buildings", "dob_now_filings", "landuse_projects", "lottery_buildings"];
 
 export default async function PipelinePage() {
-  const [{ rows, asOf }, sources] = await Promise.all([getPipeline(), getSources()]);
+  const [{ rows, asOf }, sources, { flags }] = await Promise.all([getPipeline(), getSources(), getBottlenecks()]);
+  const flagged = flags.filter((f) => f.isFlagged).map((f) => f.stage);
   const stages = pipelineStages(rows);
   const sourceList: SourceInfo[] = SOURCE_KEYS.flatMap((key) => {
     const s = sources[key];
@@ -48,7 +49,7 @@ export default async function PipelinePage() {
       {stages.length === 0 ? (
         <p className="text-ink-2">The pipeline has not been measured yet.</p>
       ) : (
-        <StageConveyor stages={stages} />
+        <StageConveyor stages={stages} flagged={flagged} />
       )}
 
       <Card aria-labelledby="about-numbers" className="flex flex-col gap-2 p-4 text-sm leading-relaxed sm:p-6">

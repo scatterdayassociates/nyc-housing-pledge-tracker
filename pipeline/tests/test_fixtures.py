@@ -210,3 +210,58 @@ def test_review_queue_round_trip(linked, tmp_path):
     bad.write_text("\n".join([header, "maybe" + first]) + "\n")
     with pytest.raises(review.ReviewFileError):
         review.read_decisions(bad)
+
+
+# The same statement the admin review page runs (web/app/admin/review/decide/route.ts): it saves a
+# decision only for a link that is still queued.
+SAVE_SQL = (
+    "insert into core.link_reviews (dataset_key, record_key, project_id, decision, reviewer, note) "
+    "select dataset_key, record_key, project_id, %s, %s, %s from core.link_review_queue "
+    "where project_id = %s and dataset_key = %s and record_key = %s returning decided_at"
+)
+
+
+def test_review_page_decision_shows_as_saved_then_applies_at_the_next_link_run(linked):
+    conn = linked
+    queue = conn.execute(
+        "select project_id, dataset_key, record_key, saved_decision from core.link_review_queue "
+        "order by project_id, dataset_key, record_key"
+    ).fetchall()
+    queued = conn.execute(
+        "select count(*) from core.project_links where status = 'queued'"
+    ).fetchone()[0]
+    assert len(queue) == queued > 0
+    assert all(row[3] is None for row in queue)
+    project_id, dataset_key, record_key, _ = queue[0]
+
+    saved = conn.execute(
+        SAVE_SQL,
+        ("accept", "test", "same lot after renumbering", project_id, dataset_key, record_key),
+    ).fetchall()
+    assert len(saved) == 1
+    # A link that isn't queued can't be decided from the page.
+    assert (
+        conn.execute(
+            SAVE_SQL, ("accept", "test", None, project_id, dataset_key, "no-such-record")
+        ).fetchall()
+        == []
+    )
+    conn.commit()
+    row = conn.execute(
+        "select saved_decision, saved_by, saved_note from core.link_review_queue "
+        "where project_id = %s and dataset_key = %s and record_key = %s",
+        (project_id, dataset_key, record_key),
+    ).fetchone()
+    assert row == ("accept", "test", "same lot after renumbering")
+
+    # The next pipeline link applies it, and the link leaves the queue.
+    link.run(conn)
+    status = _links(conn, project_id)[(dataset_key, record_key)][1]
+    assert status == "accepted"
+    assert (
+        conn.execute(
+            "select count(*) from core.link_review_queue where project_id = %s and record_key = %s",
+            (project_id, record_key),
+        ).fetchone()[0]
+        == 0
+    )

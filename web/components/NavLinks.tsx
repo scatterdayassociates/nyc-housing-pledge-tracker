@@ -8,6 +8,8 @@ import { usePathname } from "next/navigation";
 export const LINKS = [
   { href: "/", label: "Scoreboard" },
   { href: "/pipeline", label: "Pipeline" },
+  { href: "/bottlenecks", label: "Bottlenecks" },
+  { href: "/reforms", label: "Reforms" },
   { href: "/projects", label: "Projects" },
   { href: "/neighborhoods", label: "Neighborhoods" },
   { href: "/methodology", label: "Methodology and Sources" },

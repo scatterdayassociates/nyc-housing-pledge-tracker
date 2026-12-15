@@ -132,6 +132,34 @@ export const GLOSSARY = {
     term: "Lease-up",
     text: "From the first certificate of occupancy until the housing lottery has filled every affordable home.",
   },
+  flagged_stage: {
+    term: "Flagged stage",
+    text: "A stage where two or more of its measures are past their thresholds over the last 12 months of data. One odd number never flags a stage by itself, and a measure with too little data behind it is never past its threshold.",
+  },
+  flow_ratio: {
+    term: "Flow",
+    text: "Homes leaving a stage for every 100 that entered it in the 12 months. Like a bathtub: below 100, it fills faster than it drains.",
+  },
+  queue_trend: {
+    term: "Queue trend",
+    text: "Homes waiting in a stage on the last day of the data, against six months earlier.",
+  },
+  stalled_share: {
+    term: "Stalled projects",
+    text: "The share of projects waiting in a stage that have waited longer than 8 in 10 past projects took to move on, with no new public record since they entered.",
+  },
+  real_clock_share: {
+    term: "Share of the real clock",
+    text: "A stage's median time against the median time from a project's first public record to finished. Stages overlap, so the shares don't add up to one. Shown for context only.",
+  },
+  published_benchmark: {
+    term: "Published benchmark",
+    text: "A stage time the city or a researcher has published, such as the city's May 2026 report on speeding up housing. This tracker compares its own medians with them and says why they differ.",
+  },
+  reform: {
+    term: "Reform",
+    text: "A change the city has announced to make a stage faster, with a target time. This tracker judges a reform only after it has started and at least 10 projects that entered the stage since then have left it.",
+  },
 } satisfies Record<string, GlossaryEntry>;
 
 export type GlossaryKey = keyof typeof GLOSSARY;

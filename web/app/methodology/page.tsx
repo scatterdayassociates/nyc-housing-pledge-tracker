@@ -1,13 +1,28 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Card, Pill, type Accent } from "@/components/Card";
 import { SourceLine } from "@/components/SourceLine";
 import { Tray } from "@/components/Tray";
-import { date, duration, fiscalYearLabel, fiscalYearsLabel, homes, monthYear, range } from "@/lib/format";
+import { benchmarkVerdict } from "@/lib/bottlenecks";
+import { date, duration, fiscalYearLabel, fiscalYearsLabel, homes, monthYear, percent, range } from "@/lib/format";
 import { GLOSSARY } from "@/lib/glossary";
 import { PLAN, pageTitle, SCHEDULE_CHECKED_ON } from "@/lib/site";
 import { channelLabel, confidenceLabel, countsLabel } from "@/lib/labels";
-import { getBacktest, getCountingRules, getForecast, getLatestOfficialFiscalYear, getProgress, getRamp, getSources, getStageBenchmark } from "@/lib/queries";
+import {
+  getBacktestByChannel,
+  getBenchmarkComparison,
+  getCountingRules,
+  getForecast,
+  getLatestOfficialFiscalYear,
+  getProgress,
+  getRamp,
+  getReconciliation,
+  getSources,
+  getStageBenchmark,
+  type BenchmarkComparison,
+  type ReconciliationRow,
+} from "@/lib/queries";
 import { addDays, managementReportDeadlines, nextQuarterlyRelease } from "@/lib/shape";
 
 export const metadata: Metadata = { title: pageTitle("Methodology and Sources") };
@@ -43,20 +58,117 @@ function ruleAccent(counts: string): Accent {
   return "plum";
 }
 
+/** The three home counts checked against the city's own reports each night. */
+const CHECK_LABELS: Record<string, string> = {
+  total_affordable_starts: "Homes started, new and preserved",
+  new_construction_starts: "New construction homes started",
+  total_affordable_completions: "Homes finished, new and preserved",
+};
+
+function differenceText(r: ReconciliationRow): string {
+  if (r.difference === 0) return "Matches";
+  const share = r.differenceShare != null ? ` (${percent(Math.abs(r.differenceShare), 1)})` : "";
+  return `${r.difference > 0 ? "More" : "Fewer"} by ${homes(Math.abs(r.difference))}${share}`;
+}
+
+/** Each comparison's name, as a reader would ask about it. */
+const BENCHMARK_LABELS: Record<string, string> = {
+  official_clock_median: "Official clock: started to finished, city-financed",
+  real_clock_median: "Real clock: first public record to finished, city-financed",
+  precertification_and_environmental_review: "Pre-certification and environmental review",
+  predevelopment_and_financing: "Pre-development and financing, city-financed",
+  construction_after_permits: "Construction, required share",
+  lease_up_median: "Lease-up",
+  conception_to_move_in: "First public record to occupied, city-financed",
+};
+
+function ourBenchmarkText(b: BenchmarkComparison): string {
+  if (b.ourMedianDays == null) return "Not measured yet";
+  const p80 = b.ourP80Days != null ? `; 8 in 10 within ${duration(b.ourP80Days)}` : "";
+  return `Median ${duration(b.ourMedianDays)} across ${homes(b.ourSpans ?? 0)} projects or buildings${p80}`;
+}
+
+/**
+ * Why our stage times differ from the published ones. These figures come from one-time checks of
+ * the linked records (docs/method-notes.md), so each says when it was measured.
+ */
+const BENCHMARK_NOTES: Record<string, ReactNode> = {
+  real_clock_median: (
+    <ul className="flex list-disc flex-col gap-1.5 pl-5">
+      <li>
+        Most projects have no public record before their building job. Measured December 8, 2026: for 414 of 663 city-financed buildings (62
+        percent), no land use application or environmental review is linked, so their real clock starts at the new building job, with a median
+        of 3.7 years. It is 6.9 years for the 228 buildings whose first public record is an environmental review, and 11.6 years for the 21 whose
+        first record is a land use application.
+      </li>
+      <li>
+        The selections differ. The published figure measures 310 buildings rated as having excellent data quality. If that rating requires an
+        early public record, it leans toward projects that went through land use or environmental review, which take longer. We have not
+        confirmed how those buildings were selected.
+      </li>
+      <li>
+        Our time window. The production data starts with projects that began in 2014, so our real clocks end by mid-2026; the published range
+        reaches 34.7 years, which suggests older projects.
+      </li>
+      <li>
+        Our linking limits. A land use application or environmental review is linked by tax lot only within 12 years before the start, and a new
+        building job only within 8 years before.
+      </li>
+    </ul>
+  ),
+  precertification_and_environmental_review: (
+    <ul className="flex list-disc flex-col gap-1.5 pl-5">
+      <li>
+        Different starting points. Measured December 8, 2026: 182 of 190 spans begin at the environmental review&apos;s first recorded milestone.
+        Work with the Department of City Planning before an application is filed is not in the public data, and the published figure probably
+        counts from the start of that work. Land use filing dates are published for only 71 of 3,075 new construction projects.
+      </li>
+      <li>
+        Average against median. The published figure is an average. Our mean was 516 days, with a long tail: 44 of the 190 spans were under 90
+        days, and 40 were two years or longer.
+      </li>
+    </ul>
+  ),
+  predevelopment_and_financing: (
+    <ul className="flex list-disc flex-col gap-1.5 pl-5">
+      <li>The published figure starts at the housing agency&apos;s intake of a project, which is not public.</li>
+      <li>
+        Ours starts at the first public record on the as-of-right path, and at land use approval on the rezoning path. Measured December 8,
+        2026: 246 of 341 as-of-right projects begin at the new building job filing, with a median of about 1.4 years.
+      </li>
+      <li>The published stage overlaps land use review, which we count in the two land use stages instead.</li>
+    </ul>
+  ),
+  official_clock_median: <p>Close to the published figure, which measures 310 buildings rated as having excellent data quality.</p>,
+  construction_after_permits: <p>Close to the published average, measured on a 2019 sample; ours counts required-share buildings started since 2014.</p>,
+  lease_up_median: (
+    <p>
+      Not yet comparable. Every occupied date is still estimated as finished plus 210 days, so our lease-up equals the estimate. It switches to
+      our own measure once 30 lottery fills have been observed.
+    </p>
+  ),
+  conception_to_move_in: <p>Not yet comparable, for the same reason: every occupied date is still estimated.</p>,
+};
+
 /** One missing figure: what it is, why it is missing, and when it should arrive. */
 type Arrival = { what: ReactNode; detail?: string; why: ReactNode; when: ReactNode; waiting: boolean };
 
 export default async function MethodologyPage() {
-  const [rules, ramp, forecast, backtest, sources, progress, construction, officialThrough] = await Promise.all([
+  const [rules, ramp, forecast, sources, progress, construction, officialThrough, checks, comparisons, backtestByChannel] = await Promise.all([
     getCountingRules(),
     getRamp(),
     getForecast(),
-    getBacktest(),
     getSources(),
     getProgress(),
     getStageBenchmark("construction"),
     getLatestOfficialFiscalYear(),
+    getReconciliation(),
+    getBenchmarkComparison(),
+    getBacktestByChannel(),
   ]);
+  const checksRun = checks[0]?.runAt.slice(0, 10);
+  const checkSources = [...new Map(checks.map((c) => [c.sourceUrl, { name: c.report, url: c.sourceUrl }])).values()];
+  const comparisonSources = [...new Map(comparisons.map((c) => [c.sourceUrl, { name: c.source, url: c.sourceUrl }])).values()];
   const names = new Map(
     Object.values(sources)
       .filter((s) => s.url)
@@ -350,6 +462,146 @@ export default async function MethodologyPage() {
         />
       </section>
 
+
+      <div className="flex flex-col gap-4">
+        <Card id="totals" aria-labelledby="totals-heading" className="flex scroll-mt-6 flex-col gap-3 p-5 sm:p-6">
+          <h2 id="totals-heading" className="text-lg font-semibold tracking-tight">
+            How totals are checked
+          </h2>
+          <p className="leading-relaxed">
+            Every night, before the site refreshes, our homes started and finished by fiscal year are compared with the newest official report. A
+            difference above 10 percent in total homes started in any of the three most recent complete fiscal years stops the refresh, and the
+            site keeps its last checked figures; 3 to 10 percent is flagged for a person to look at. The other rows are shown for comparison.
+          </p>
+          {checks.length === 0 ? (
+            <p className="text-ink-2">No check has run yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr>
+                    {["Fiscal year", "Figure", "This tracker", "Official figure", "Difference", "Checked against"].map((c) => (
+                      <th key={c} scope="col" className="border-b border-axis px-2 py-1.5 font-semibold whitespace-nowrap">
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {checks.map((c) => (
+                    <tr key={`${c.indicator}-${c.fiscalYear}`} className="border-b border-grid align-top">
+                      <td className="px-2 py-1.5 whitespace-nowrap">{fiscalYearLabel(c.fiscalYear)}</td>
+                      <td className="min-w-40 px-2 py-1.5">
+                        {CHECK_LABELS[c.indicator] ?? c.indicator}
+                        {c.isGate && <span className="block text-xs text-ink-2">Stops the refresh above 10 percent</span>}
+                      </td>
+                      <td className="px-2 py-1.5 text-right">{homes(c.ours)}</td>
+                      <td className="px-2 py-1.5 text-right">{homes(c.official)}</td>
+                      <td className="px-2 py-1.5 whitespace-nowrap">{differenceText(c)}</td>
+                      <td className="min-w-56 px-2 py-1.5 text-xs text-ink-2">{c.report}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Tray label="Why a figure can differ">
+            <p>
+              Reports revise past years. Where the newest official figure is an earlier announcement, such as the July 2024 count of new
+              construction starts in Fiscal Year 2024, the production data has since been revised, and the newest Mayor&apos;s Management Report
+              does not state that year&apos;s figure on its own. Completions in Fiscal Year 2022 differ by a few dozen homes for the same reason.
+            </p>
+            <p>
+              The headline can show no pledge homes yet. Expected by now is always measured at the last day the data cover, never at today&apos;s
+              date, so a publishing delay doesn&apos;t show as a shortfall.
+            </p>
+          </Tray>
+          <SourceLine source={checkSources.length > 0 ? checkSources : [{ name: "Mayor's Management Report" }]} asOf={checksRun ? `Checked ${date(checksRun)}.` : "Not yet checked."} />
+        </Card>
+
+        <Card id="stage-times" aria-labelledby="stage-times-heading" className="flex scroll-mt-6 flex-col gap-3 p-5 sm:p-6">
+          <h2 id="stage-times-heading" className="text-lg font-semibold tracking-tight">
+            How stage times are measured
+          </h2>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 leading-relaxed">
+            <li>
+              <span className="font-semibold">Which buildings count.</span> Medians use new construction buildings graded A or B whose stage has
+              both a start and an end. Projects that have not started and down payment assistance homes are left out, except in the two land use
+              stages, where most recent reviews belong to projects that have not started.
+            </li>
+            <li>
+              <span className="font-semibold">Official clock.</span> From started to finished, for city-financed homes only. For required-share
+              homes, the housing agency&apos;s start date is the notice that marketing will begin, which often comes after the building is
+              finished.
+            </li>
+            <li>
+              <span className="font-semibold">Real clock.</span> From a project&apos;s first public record to finished. The first public record is
+              the earliest dated record linked to the project: a land use application, an environmental review, a new building job, or the housing
+              agency&apos;s start date. Only links accepted automatically or by a reviewer count.
+            </li>
+            <li>
+              <span className="font-semibold">Occupied.</span> Estimated as finished plus 210 days, and labeled estimated: the median lease-up in
+              Fiscal Year 2025 in the city&apos;s Streamlining Procedures to Expedite Equitable Development report (May 2026). Once 30 lotteries
+              have been seen to fill between nightly snapshots, our own median replaces the estimate.
+            </li>
+          </ul>
+          <p className="text-sm leading-relaxed text-ink-2">
+            The <Link href="/bottlenecks">Bottlenecks screen</Link> flags the stages where projects pile up, and the{" "}
+            <Link href="/reforms">Reform scorecard</Link> follows the changes the city has announced to speed them up.
+          </p>
+        </Card>
+
+        <Card id="benchmarks" aria-labelledby="benchmarks-heading" className="flex scroll-mt-6 flex-col gap-3 p-5 sm:p-6">
+          <h2 id="benchmarks-heading" className="text-lg font-semibold tracking-tight">
+            Our stage times against published ones
+          </h2>
+          <p className="leading-relaxed">
+            The city and researchers have published how long some stages take. Our medians for the same stretches are below, with why they
+            differ. Our figures cover projects that started since 2014; the 80th percentile is how long 8 in 10 took.
+          </p>
+          {comparisons.length === 0 ? (
+            <p className="text-ink-2">Not measured yet.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-grid">
+              {comparisons.map((c) => (
+                <li key={c.measure} className="flex flex-col gap-1.5 py-3 first:pt-0">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                    <h3 className="font-semibold">{BENCHMARK_LABELS[c.measure] ?? c.measure}</h3>
+                    <span className="shrink-0 self-start">
+                      <Pill>{benchmarkVerdict(c)}</Pill>
+                    </span>
+                  </div>
+                  <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-ink-2">Ours</dt>
+                      <dd>{ourBenchmarkText(c)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-2">Published</dt>
+                      <dd>
+                        {c.valueText.charAt(0).toUpperCase() + c.valueText.slice(1)} (
+                        <a href={c.sourceUrl} className="underline underline-offset-2">
+                          {c.source}
+                        </a>
+                        )
+                      </dd>
+                    </div>
+                  </dl>
+                  {BENCHMARK_NOTES[c.measure] && (
+                    <Tray label="Why they differ">
+                      <div className="text-ink-2">{BENCHMARK_NOTES[c.measure]}</div>
+                    </Tray>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <SourceLine
+            source={[{ name: "this tracker's stage measures, from New York City Open Data" }, ...comparisonSources]}
+            asOf={`${lastRun ? `Our medians as of the run on ${date(lastRun)}` : "Not yet run"}; published figures as cited.`}
+          />
+        </Card>
+      </div>
       <div className="flex flex-col gap-4">
       <Card aria-labelledby="targets-heading" className="flex flex-col gap-3 p-5 sm:p-6">
         <h2 id="targets-heading" className="text-lg font-semibold tracking-tight">
@@ -398,22 +650,81 @@ export default async function MethodologyPage() {
               {homes(end.cumulativeP50)}.
             </p>
           )}
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            <li>
+              <span className="font-semibold">City-financed homes come from two places.</span> Projects we can already see, from their first public
+              land use application or environmental review tied to the housing agency, and projects we can&apos;t see yet, which appear at the pace
+              of the past two years.
+            </li>
+            <li>
+              <span className="font-semibold">How long a visible project still has to wait.</span> Think of a queue at a clinic. If you have already
+              waited an hour, the useful question is how much longer people who waited an hour went on to wait, and how many of them gave up. The
+              forecast asks exactly that for each stage, from every project that entered it since 2014. A project that has waited longer than
+              almost any project that went on to start is unlikely to start.
+            </li>
+            <li>
+              <span className="font-semibold">Required-share homes</span> follow the past two years&apos; pace, sized like recent projects. There is
+              no pipeline for them yet, so this part reads &quot;if the past two years&apos; pace continues&quot;.
+            </li>
+            <li>
+              <span className="font-semibold">Good and bad years.</span> Starts swing from year to year. Each simulated year is scaled up or down by
+              a swing drawn from the real swings since {fiscalYearLabel(2016)}, so the range is as wide as real years have been, without carrying a
+              past trend forward.
+            </li>
+          </ul>
           <p>{GLOSSARY.back_test.text}</p>
-          {backtest.length > 0 && (
-            <p>
-              Run on data through {date(backtest[0].asOf)}:{" "}
-              {backtest
-                .map(
-                  (b) =>
-                    `${fiscalYearLabel(b.fiscalYear)} range ${range(b.p10, b.p90)}, actual ${b.actualHomes != null ? homes(b.actualHomes) : "not yet known"}${
-                      b.isWithinBand ? ", inside the range" : b.isWithinBand === false ? ", outside the range" : ""
-                    }`,
-                )
-                .join("; ")}
-              .
-            </p>
+          {backtestByChannel.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-left text-sm tabular-nums">
+                <caption className="mb-1 text-left text-sm font-semibold">
+                  Back-test: the forecast run as if it were {date(backtestByChannel[0].asOf)}, against what actually started
+                </caption>
+                <thead>
+                  <tr>
+                    {["Homes", "Fiscal year", "Actually started", "Forecast range", "Middle estimate", "Inside the range"].map((c) => (
+                      <th key={c} scope="col" className="border-b border-axis px-2 py-1.5 font-semibold whitespace-nowrap">
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {backtestByChannel.map((b) => (
+                    <tr key={`${b.channel}-${b.fiscalYear}`} className="border-b border-grid">
+                      <td className="px-2 py-1.5">{b.channel === "all" ? "All" : channelLabel(b.channel).replace(/^./, (c) => c.toUpperCase())}</td>
+                      <td className="px-2 py-1.5 whitespace-nowrap">{fiscalYearLabel(b.fiscalYear)}</td>
+                      <td className="px-2 py-1.5 text-right">{b.actualHomes != null ? homes(b.actualHomes) : "Not yet known"}</td>
+                      <td className="px-2 py-1.5 whitespace-nowrap">{range(b.p10, b.p90)}</td>
+                      <td className="px-2 py-1.5 text-right">{homes(b.p50)}</td>
+                      <td className="px-2 py-1.5">{b.isWithinBand == null ? "Not yet known" : b.isWithinBand ? "Yes" : "No"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          <p className="text-sm text-ink-2">The detailed method notes, with known gaps and comparisons against published figures, join this page with the next set of screens.</p>
+          <Tray label="Why about half of city-financed homes appear only at their start">
+            <p>
+              Measured December 10, 2026: of the 69,827 city-financed new construction homes started from {fiscalYearLabel(2014)} to{" "}
+              {fiscalYearLabel(2026)} (452 projects), 47.2 percent had a public record tied to the housing agency before they started. The rest are
+              counted as appearing at their start:
+            </p>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5">
+              <li>
+                36.2 percent (133 projects) had no land use application or environmental review linked at all. 20 of them were missed by our
+                matching, because a housing-agency-led review names the project but sits on another lot number; a matching rule now finds such
+                reviews and sends them for review by a person. 10 had only records that reviewers rejected. 103 have no record in either source:
+                they needed no land use approval, and the share is steady across years, so this is not missing data. Why they have no environmental
+                review on record we can&apos;t tell from our sources; the likeliest reason is review outside the city&apos;s database.
+              </li>
+              <li>
+                11.3 percent (39 projects) were visible only through a private developer&apos;s rezoning application flagged for inclusionary
+                housing. Nothing public says whether it will lead to required-share homes or a city-financed project until the project starts.
+              </li>
+              <li>5.3 percent (27 projects) had records led by other agencies, which don&apos;t single out housing agency projects.</li>
+            </ul>
+            <p>The back-test treats all of these the same way, so it checks this assumption.</p>
+          </Tray>
         </div>
         <SourceLine
           source={{ name: "this tracker's forecast" }}

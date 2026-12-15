@@ -18,25 +18,14 @@ COLUMNS = [
 ]  # fmt: skip
 DECISIONS = {"accept", "reject"}
 
+# The queue is defined once, in the core.link_review_queue view (db/migrations/0008), which the
+# admin review page reads too.
 QUEUE_SQL = """
-select l.project_id, p.name, b.addresses, p.start_date,
-       l.dataset_key, l.record_key, l.method, l.score, l.matched_on, l.source_date,
-       coalesce(r.payload->>'project_name', r.payload->>'lottery_name') as record_name,
-       coalesce(r.payload->>'project_brief', r.payload->>'project_description',
-                r.payload->>'lead_agency') as record_detail,
-       case l.dataset_key
-         when 'landuse_projects' then 'https://zap.planning.nyc.gov/projects/' || (r.payload->>'project_id')
-         when 'review_projects' then r.payload->>'url'
-       end as record_url
-from core.project_links l
-join core.projects p using (project_id)
-left join lateral (
-  select string_agg(distinct coalesce(address, bbl), '; ') as addresses
-  from core.buildings b where b.project_id = l.project_id and not b.is_confidential
-) b on true
-left join raw.records r on r.dataset_key = l.dataset_key and r.record_key = l.record_key
-where l.status = 'queued'
-order by l.dataset_key, l.score desc, l.project_id, l.record_key
+select project_id, project_name, project_address, project_start,
+       dataset_key, record_key, method, score, matched_on, record_date,
+       record_name, record_detail, record_url
+from core.link_review_queue
+order by dataset_key, score desc, project_id, record_key
 """
 
 

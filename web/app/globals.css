@@ -42,6 +42,13 @@
   --brown: #a54d00;
   --plum: #793b6d;
   --neutral: #b3a999;
+  /*
+    Status, never a series (December 15, 2026): a stage flagged on the Bottlenecks screen. Contrast
+    6.57 on white, 6.11 on the footer and 5.58 on its wash, so it can carry text. It always comes
+    with an icon and a word, so the status never rests on color alone.
+  */
+  --flag: #b42318;
+  --flag-wash: #fde8e4;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   /*
@@ -83,8 +90,23 @@
   --color-brand-wash: var(--brand-wash);
   --color-footer: var(--footer);
   --color-total: var(--total);
+  --color-flag: var(--flag);
+  --color-flag-wash: var(--flag-wash);
   --font-sans: var(--font-inter);
   --font-mono: var(--mono);
+}
+
+/* The district map: a focus or hover ring on the district, and the table row it links to. */
+.district-map .district-link:focus {
+  outline: none;
+}
+.district-map .district-link:focus-visible path,
+.district-map .district-link:hover path {
+  stroke: var(--accent-ink);
+  stroke-width: 3;
+}
+#districts tr:target {
+  background: var(--brand-wash);
 }
 
 @layer base {

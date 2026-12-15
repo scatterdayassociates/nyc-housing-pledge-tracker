@@ -21,14 +21,14 @@ function HouseMark() {
 export function SiteHeader() {
   return (
     <header className="bg-brand text-white shadow-sm">
-      <div className={`${PAGE_WIDTH} flex items-center gap-4 py-3 md:gap-6`}>
+      <div className={`${PAGE_WIDTH} flex items-center gap-4 py-3 lg:gap-6`}>
         <Link href="/" aria-label={`${SITE_NAME}: Scoreboard`} title={SITE_NAME} className="shrink-0 rounded-md">
           <HouseMark />
         </Link>
-        <nav aria-label="Main" className="hidden md:block">
+        <nav aria-label="Main" className="hidden lg:block">
           <NavLinks variant="bar" />
         </nav>
-        <details className="relative md:hidden">
+        <details className="relative lg:hidden">
           <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md border border-white/30 px-3 text-sm font-medium text-white">
             Menu
           </summary>

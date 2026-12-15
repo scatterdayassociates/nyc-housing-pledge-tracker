@@ -13,6 +13,7 @@ import {
   type YearlyStartRow,
 } from "@/lib/shape";
 import type { MixRow, PermitQuarterRow, QuarterlyActivityRow } from "@/lib/trends";
+import type { Reform, StageFlag, StageMeasure } from "@/lib/bottlenecks";
 
 function plain<T>(rows: readonly T[]): T[] {
   return rows.map((row) => ({ ...row }));
@@ -233,6 +234,20 @@ export type BacktestRow = {
   isWithinBand: boolean | null;
 };
 
+/** The back-test for every channel: city-financed, required share and all homes. */
+export async function getBacktestByChannel(): Promise<(BacktestRow & { channel: string })[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<(BacktestRow & { channel: string })[]>`
+    select channel, as_of::text as as_of, fiscal_year::int as fiscal_year,
+      p10::float8 as p10, p50::float8 as p50, p90::float8 as p90,
+      actual_homes::float8 as actual_homes, is_within_band
+    from mart.forecast_backtest
+    order by case channel when 'city_financed' then 1 when 'required_share' then 2 else 3 end, fiscal_year`;
+  return plain(rows);
+}
+
 export async function getBacktest(): Promise<BacktestRow[]> {
   "use cache";
   cacheTag(DATA_TAG);
@@ -339,6 +354,109 @@ export async function getLatestOfficialFiscalYear(): Promise<number | null> {
     from mart.reconciliation
     where indicator = 'total_affordable_starts' and official is not null`;
   return plain(rows)[0]?.fiscalYear ?? null;
+}
+
+export type ReconciliationRow = {
+  indicator: string;
+  fiscalYear: number;
+  ours: number;
+  official: number;
+  report: string;
+  sourceUrl: string;
+  difference: number;
+  differenceShare: number | null;
+  status: string;
+  isGate: boolean;
+  runAt: string;
+};
+
+/** Our home counts against the newest official report: homes started, new construction started and homes finished. */
+export async function getReconciliation(): Promise<ReconciliationRow[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<ReconciliationRow[]>`
+    select indicator, fiscal_year::int as fiscal_year, ours::float8 as ours, official::float8 as official,
+      report, source_url, difference::float8 as difference, difference_share::float8 as difference_share,
+      status, is_gate, run_at::text as run_at
+    from mart.reconciliation
+    where is_newest and unit = 'homes' and official is not null
+      and indicator in ('total_affordable_starts', 'new_construction_starts', 'total_affordable_completions')
+    order by fiscal_year desc, indicator`;
+  return plain(rows);
+}
+
+// ---------------------------------------------------------------- bottlenecks and reforms
+
+export async function getBottlenecks(): Promise<{ flags: StageFlag[]; measures: StageMeasure[] }> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const [flags, measures] = await Promise.all([
+    db()<StageFlag[]>`
+      select stage, stage_order::int as stage_order, red_count::int as red_count, measured_count::int as measured_count,
+        flag_threshold::int as flag_threshold, is_flagged, window_start::text as window_start, window_end::text as window_end,
+        note, run_at::text as run_at
+      from mart.bottleneck_flags
+      order by stage_order`,
+    db()<StageMeasure[]>`
+      select m.stage, m.stage_order::int as stage_order, m.measure, m.measure_order::int as measure_order,
+        m.value::float8 as value, m.threshold::float8 as threshold, m.red_when, m.compared_with, m.source_url,
+        b.source as source_name, m.status, m.basis_count::int as basis_count, m.population, m.note,
+        m.window_end::text as window_end
+      from mart.bottleneck_measures m
+      left join mart.benchmark_comparison b on b.measure = m.benchmark_measure
+      order by m.stage_order, m.measure_order`,
+  ]);
+  return { flags: plain(flags), measures: plain(measures) };
+}
+
+export async function getReforms(): Promise<Reform[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<Reform[]>`
+    select r.reform_id, r.name, r.stage, r.applies_to, r.target_days::float8 as target_days, r.target_text,
+      r.baseline_days::float8 as baseline_days, r.baseline_text, r.start_date::text as start_date, r.start_basis,
+      r.status, r.recent_median_days::float8 as recent_median_days, coalesce(r.recent_spans, 0)::int as recent_spans,
+      r.since_start_median_days::float8 as since_start_median_days, coalesce(r.since_start_spans, 0)::int as since_start_spans,
+      r.source, r.source_url, r.window_end::text as window_end, r.note, r.run_at::text as run_at
+    from mart.reform_scorecard r
+    left join mart.bottleneck_flags f using (stage)
+    order by f.stage_order nulls last, r.target_days nulls last, r.reform_id`;
+  return plain(rows);
+}
+
+export type BenchmarkComparison = {
+  measure: string;
+  stage: string;
+  projectType: string;
+  ourMedianDays: number | null;
+  ourP80Days: number | null;
+  ourSpans: number | null;
+  ourEstimatedShare: number | null;
+  valueLow: number | null;
+  valueHigh: number | null;
+  unit: string;
+  valueText: string;
+  kind: string;
+  source: string;
+  sourceUrl: string;
+};
+
+/** Each published stage time beside our figure for the same stretch. */
+export async function getBenchmarkComparison(): Promise<BenchmarkComparison[]> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  cacheLife("max");
+  const rows = await db()<BenchmarkComparison[]>`
+    select measure, stage, project_type, our_median_days::float8 as our_median_days, our_p80_days::float8 as our_p80_days,
+      our_spans::int as our_spans, our_estimated_share::float8 as our_estimated_share,
+      value_low::float8 as value_low, value_high::float8 as value_high, unit, value_text, kind, source, source_url
+    from mart.benchmark_comparison
+    where comparison_order is not null
+    order by comparison_order`;
+  return plain(rows);
 }
 
 // ---------------------------------------------------------------- counting rules

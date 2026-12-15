@@ -417,3 +417,32 @@ def test_homes_mix_splits_add_up_to_the_scoreboard(conn):
     assert mix["borough"] == {"1": 50, "3": 100}
     for parts in mix.values():
         assert sum(parts.values()) == 150
+
+
+def test_benchmark_comparison_pairs_each_published_figure_with_our_stage(conn):
+    base(conn)
+    seeds._replace_table(conn, "published_benchmarks", seeds.published_benchmarks_rows())
+    stages = ("official_clock", "real_clock", "precertification", "predevelopment",
+              "construction", "lease_up", "real_clock_to_occupied")  # fmt: skip
+    for channel in ("city_financed", "required_share"):
+        for i, stage in enumerate(stages):
+            pid = f"bench-{channel}-{i}"
+            project(conn, pid, 10, date(2020, 1, 1), channel=channel)
+            span(conn, pid, building(conn, pid, 10), stage, date(2020, 1, 1),
+                 date(2020, 1, 1) + timedelta(days=100 + i))  # fmt: skip
+    refresh(conn)
+    rows = conn.execute(
+        "select measure, stage, our_median_days, value_text, source_url "
+        "from mart.benchmark_comparison where comparison_order is not null order by comparison_order"
+    ).fetchall()
+    assert [r[0] for r in rows] == [
+        "official_clock_median", "real_clock_median", "precertification_and_environmental_review",
+        "predevelopment_and_financing", "construction_after_permits", "lease_up_median",
+        "conception_to_move_in",
+    ]  # fmt: skip
+    # Every pair names a stage, path and channel that mart.stage_benchmarks produces.
+    assert all(r[2] is not None for r in rows), rows
+    assert all(r[3] and r[4].startswith("https://") for r in rows)
+    # Every other published figure is listed too, without a stage, for its source name.
+    published = conn.execute("select count(*) from core.published_benchmarks").fetchone()[0]
+    assert conn.execute("select count(*) from mart.benchmark_comparison").fetchone()[0] == published

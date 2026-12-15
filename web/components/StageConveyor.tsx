@@ -1,6 +1,7 @@
 // The six stages in order, each with its homes, projects, channel split and waiting times.
 // Plain HTML: one row of six on a wide screen, stacked on a phone.
 
+import Link from "next/link";
 import { Card } from "@/components/Card";
 import { Definition } from "@/components/Definition";
 import { Tray } from "@/components/Tray";
@@ -18,14 +19,15 @@ function splitText(stage: PipelineStage): string {
   return present.map((c) => `${homes(c.homes)} ${channelLabel(c.channel)}`).join(", ");
 }
 
-export function StageConveyor({ stages }: { stages: PipelineStage[] }) {
+/** `flagged` names the stages flagged on the Bottlenecks screen; each gets a link to its tile there. */
+export function StageConveyor({ stages, flagged = [] }: { stages: PipelineStage[]; flagged?: string[] }) {
   return (
     <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
       {stages.map((stage, i) => {
         const allEstimated = stage.homes > 0 && stage.estimatedHomes >= stage.homes;
         const someEstimated = stage.estimatedHomes > 0 && !allEstimated;
         return (
-          <Card as="li" key={stage.stage} className="relative flex flex-col gap-3 p-4">
+          <Card as="li" key={stage.stage} accent={flagged.includes(stage.stage) ? "flag" : "brand"} className="relative flex flex-col gap-3 p-4">
             <h2 className="flex items-start gap-2 text-sm leading-snug font-semibold">
               <span
                 aria-hidden="true"
@@ -38,6 +40,17 @@ export function StageConveyor({ stages }: { stages: PipelineStage[] }) {
                 <Definition term={stage.stage as GlossaryKey}>{stageLabel(stage.stage)}</Definition>
               </span>
             </h2>
+            {flagged.includes(stage.stage) && (
+              <Link
+                href={`/bottlenecks#stage-${stage.stage}`}
+                className="inline-flex w-fit items-center rounded-full bg-flag-wash px-2.5 py-0.5 text-xs font-semibold text-flag no-underline ring-1 ring-flag/30 hover:underline"
+              >
+                <span aria-hidden="true" className="mr-1">
+                  ▲
+                </span>
+                Flagged: see why
+              </Link>
+            )}
             <div>
               <p className="text-3xl font-bold tracking-tight tabular-nums">
                 {homes(stage.homes)} <span className="text-base font-medium text-ink-2">homes</span>

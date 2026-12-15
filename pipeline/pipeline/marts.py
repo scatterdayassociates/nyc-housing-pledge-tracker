@@ -14,6 +14,7 @@ VIEWS = (
     "mart.ramp",
     "mart.progress_to_date",
     "mart.stage_benchmarks",
+    "mart.benchmark_comparison",
     "mart.pipeline_now",
     "mart.district_progress",
     "mart.project_timeline",

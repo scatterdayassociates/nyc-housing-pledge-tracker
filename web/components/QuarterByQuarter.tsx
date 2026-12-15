@@ -5,7 +5,7 @@
 import { Definition } from "@/components/Definition";
 import { Figure, Key } from "@/components/Figure";
 import { QuarterLines, type LinePoint } from "@/components/QuarterLines";
-import type { SourceInfo } from "@/components/SourceLine";
+import { sourceInfo as info, type SourceInfo } from "@/components/SourceLine";
 import { StepSpark } from "@/components/StepSpark";
 import { date, fiscalQuarterLabel, fiscalYearLabel, fiscalYearsLabel, homes, homesWord, monthSpan, percent } from "@/lib/format";
 import { ACTIVITY_STEPS } from "@/lib/labels";
@@ -21,11 +21,6 @@ import {
   type QuarterPoint,
   type QuarterlyActivityRow,
 } from "@/lib/trends";
-
-function info(sources: Record<string, Source>, key: string, fallback: string): SourceInfo {
-  const s = sources[key];
-  return s ? { name: s.name, publisher: s.publisher, url: s.url } : { name: fallback };
-}
 
 function quarterName(p: { fiscalYear: number; quarter: number }): string {
   return fiscalQuarterLabel(p.fiscalYear, p.quarter as 1 | 2 | 3 | 4);

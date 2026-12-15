@@ -350,3 +350,31 @@ David approved downloading the Fair Housing Growth Strategy final report on Dece
 5. **Totals are added up from the district targets,** so they can differ from the report's printed totals by its rounding.
    - Citywide, the districts add up to 347,680 new homes and 86,910 affordable homes, against the report's headline 350,000 and 85,000.
    - The 12 Fast Track districts' affordable targets add up to 18,750 homes. In Fiscal Years 2022 to 2026, those districts started 689 income-restricted homes.
+
+## Milestone 7, part 2 (decided December 15, 2026)
+
+1. **The district map is back on Neighborhoods,** above the district table, at David's choice on December 15, 2026. It partly reverses scope item 1 of December 2: the sortable table stays as the full data view.
+   - **Shapes:** the city's community district boundaries, simplified once to 4 percent of their points with shared borders kept together, so no gaps open between districts. The 73-kilobyte result is `web/data/community-districts.json`, read only on the server. Rerun this if `pipeline geo` ever rewrites the boundaries:
+     `npx -y mapshaper@0.6 web/public/community-districts.geojson -simplify 4% keep-shapes -filter-fields community_district -o web/data/community-districts.json format=geojson precision=0.00001`
+   - **Drawing:** d3-geo, on the server, as plain SVG, so a phone downloads no map code. mapshaper writes rings counterclockwise, which d3-geo reads as "everything but this district", so `rewindForD3` reverses any ring that covers more than half the globe (tested on all 59).
+   - **Shading:** homes started in Fiscal Years 2022 to 2026, in five groups of about equal size from the income-band blues, with breaks rounded to two significant figures (tested). Districts with no homes take a light neutral.
+   - **Fast Track districts:** a dark outline over a white ring, named in the legend.
+   - **Links:** each district links to its table row, which is highlighted when reached, and works from the keyboard.
+2. **Bottlenecks and Reforms screens** read `mart.bottleneck_flags`, `mart.bottleneck_measures` and `mart.reform_scorecard` as the pipeline writes them. A flagged stage on the Pipeline screen links to its tile.
+3. **Flag color:** `--flag`, `#b42318`, with a light wash. It marks status only, never a data series, and always comes with an icon and a word. Contrast: 6.57 to 1 on white, 6.11 on the card footer and 5.58 on its wash.
+4. **Navigation:** seven links no longer fit at 768 pixels, so the full bar starts at 1,024 pixels and the Menu button covers narrower screens.
+5. **Method notes join Methodology and Sources.** Three new cards cover how totals are checked, how stage times are measured, and our stage times against published ones. The forecast card adds where homes come from, the back-test by channel and why about half of city-financed homes appear only at their start. Figures from one-time checks keep the date they were measured; `docs/method-notes.md` stays as the record of those checks.
+   - **`mart.benchmark_comparison`** (migration 0008) holds all 26 published benchmarks. It pairs 7 of them with the stretch we measure, and a pytest checks that every pair finds its row.
+   - **Comparison wording:** "within the published range"; "close" when within a quarter of a single published figure; otherwise "shorter" or "longer". "Not yet comparable" while half or more of our dates are estimated (tested).
+6. **Link review page, `/admin/review`.**
+   - **Password:** basic authentication against `ADMIN_PASSWORD`. The user name is saved as the reviewer, so each person signs in under their own name. With no password set, the page stays closed. `web/proxy.ts` asks for the password, and the save route checks it again rather than trusting the proxy alone. Passwords are compared in constant time.
+   - **Saving:** a plain form that works without JavaScript posts to `/admin/review/decide`. The route refuses posts from other sites and takes only accept or reject, with a note under 500 characters, for a link that is still queued. It saves one row to `core.link_reviews` with the same statement the pytest checks. The next `pipeline link` applies the decision, and a later decision replaces an earlier one.
+   - **Fix A, extended:** the review connection reads `core.link_review_queue` (migration 0008), not `core.project_links`, and inserts into `core.link_reviews`. That view is the one definition of the queue: `pipeline review` writes its spreadsheet from it too. Milestone 8 creates the role and its grants.
+7. **Refresh route, `/api/revalidate`:** POST only, with the shared secret in the `x-revalidate-secret` header, compared in constant time. It returns 503 when no secret is set and 401 when the secret is wrong. Otherwise it expires every cached query with `revalidateTag(DATA_TAG, { expire: 0 })`. With `expire: 0`, the next visit waits for fresh figures instead of being served the previous night's, so a page never mixes two nights' numbers. The nightly workflow that calls it is milestone 8.
+8. **Done-when check, December 15, 2026,** run on a scratch copy of the local database so the real queue stayed as it was:
+   - `/admin/review` refused a missing or wrong password, and listed the 5 queued links with the right one;
+   - a post from another site was refused;
+   - a saved accept moved its link from queued to accepted at the next `pipeline link`;
+   - `/api/revalidate` refused a missing or wrong secret and accepted the right one.
+
+   The copy was then dropped. The 5 links stay queued for David: hpd-50467, hpd-51103, hpd-52723, hpd-63122 and hpd-67200.

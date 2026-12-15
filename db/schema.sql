@@ -287,6 +287,138 @@ CREATE TABLE core.link_reviews (
 
 
 --
+-- Name: project_links; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.project_links (
+    project_id text NOT NULL,
+    dataset_key text NOT NULL,
+    record_key text NOT NULL,
+    method text NOT NULL,
+    score numeric NOT NULL,
+    status text NOT NULL,
+    building_id text,
+    matched_on text,
+    source_date date,
+    superseded_by_review boolean DEFAULT false NOT NULL,
+    CONSTRAINT project_links_status_check CHECK ((status = ANY (ARRAY['auto'::text, 'queued'::text, 'accepted'::text, 'rejected'::text])))
+);
+
+
+--
+-- Name: projects; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.projects (
+    project_id text NOT NULL,
+    name text,
+    borough smallint,
+    community_district smallint,
+    council_district smallint,
+    channel text NOT NULL,
+    rule_id text,
+    path text NOT NULL,
+    public_land boolean,
+    is_new_construction boolean NOT NULL,
+    quality_grade character(1),
+    total_homes integer,
+    counted_homes integer,
+    homes_0_30_ami integer,
+    homes_31_50_ami integer,
+    homes_51_80_ami integer,
+    homes_81_120_ami integer,
+    homes_121_165_ami integer,
+    source text DEFAULT 'hpd'::text NOT NULL,
+    is_candidate boolean DEFAULT false NOT NULL,
+    program_group text,
+    planned_tax_benefit text,
+    start_date date,
+    completion_date date,
+    homes_are_estimated boolean DEFAULT false NOT NULL,
+    grade_reason text,
+    visible_on date,
+    CONSTRAINT projects_channel_check CHECK ((channel = ANY (ARRAY['city_financed'::text, 'required_share'::text, 'unknown'::text]))),
+    CONSTRAINT projects_path_check CHECK ((path = ANY (ARRAY['rezoning'::text, 'as_of_right'::text, 'unknown'::text]))),
+    CONSTRAINT projects_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar]))),
+    CONSTRAINT projects_source_check CHECK ((source = ANY (ARRAY['hpd'::text, 'candidate'::text])))
+);
+
+
+--
+-- Name: records; Type: TABLE; Schema: raw; Owner: -
+--
+
+CREATE TABLE raw.records (
+    dataset_key text NOT NULL,
+    record_key text NOT NULL,
+    payload jsonb NOT NULL,
+    payload_hash text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    missing_since timestamp with time zone
+);
+
+
+--
+-- Name: link_review_queue; Type: VIEW; Schema: core; Owner: -
+--
+
+CREATE VIEW core.link_review_queue AS
+ SELECT l.project_id,
+    p.name AS project_name,
+    b.addresses AS project_address,
+    p.start_date AS project_start,
+    b.homes AS project_homes,
+    b.lots AS project_lots,
+    l.dataset_key,
+    l.record_key,
+    l.method,
+    l.score,
+    l.matched_on,
+    l.source_date AS record_date,
+    COALESCE((r.payload ->> 'project_name'::text), (r.payload ->> 'lottery_name'::text)) AS record_name,
+    COALESCE((r.payload ->> 'project_brief'::text), (r.payload ->> 'project_description'::text), (r.payload ->> 'lead_agency'::text)) AS record_detail,
+        CASE l.dataset_key
+            WHEN 'landuse_projects'::text THEN ('https://zap.planning.nyc.gov/projects/'::text || (r.payload ->> 'project_id'::text))
+            WHEN 'review_projects'::text THEN (r.payload ->> 'url'::text)
+            ELSE NULL::text
+        END AS record_url,
+    COALESCE((r.payload ->> 'ceqr'::text), (r.payload ->> 'project_id'::text)) AS record_reference,
+    COALESCE((r.payload ->> 'lead_agency'::text), (r.payload ->> 'ceqr_leadagency'::text)) AS record_lead_agency,
+    (r.payload ->> 'primary_applicant'::text) AS record_applicant,
+    rl.lots AS record_lots,
+    d.decision AS saved_decision,
+    d.reviewer AS saved_by,
+    d.decided_at AS saved_at,
+    d.note AS saved_note
+   FROM (((((core.project_links l
+     JOIN core.projects p USING (project_id))
+     LEFT JOIN LATERAL ( SELECT string_agg(DISTINCT COALESCE(b_1.address, b_1.bbl), '; '::text) AS addresses,
+            sum(b_1.counted_homes) AS homes,
+            array_agg(DISTINCT b_1.bbl ORDER BY b_1.bbl) FILTER (WHERE (b_1.bbl IS NOT NULL)) AS lots
+           FROM core.buildings b_1
+          WHERE ((b_1.project_id = l.project_id) AND (NOT b_1.is_confidential))) b ON (true))
+     LEFT JOIN raw.records r ON (((r.dataset_key = l.dataset_key) AND (r.record_key = l.record_key))))
+     LEFT JOIN LATERAL ( SELECT array_agg(DISTINCT x.lot ORDER BY x.lot) AS lots
+           FROM ( SELECT ((((k.payload ->> 'block'::text))::integer || '/'::text) || ((k.payload ->> 'lot'::text))::integer) AS lot
+                   FROM raw.records k
+                  WHERE ((l.dataset_key = 'review_projects'::text) AND (k.dataset_key = 'review_locations'::text) AND (k.missing_since IS NULL) AND ((k.payload ->> 'ceqr'::text) = (r.payload ->> 'ceqr'::text)) AND ((k.payload ->> 'block'::text) ~ '^\d+$'::text) AND ((k.payload ->> 'lot'::text) ~ '^\d+$'::text))
+                UNION ALL
+                 SELECT (((COALESCE(NULLIF((k.payload ->> 'validated_block'::text), ''::text), (k.payload ->> 'unverified_block'::text)))::integer || '/'::text) || (COALESCE(NULLIF((k.payload ->> 'validated_lot'::text), ''::text), (k.payload ->> 'unverified_lot'::text)))::integer)
+                   FROM raw.records k
+                  WHERE ((l.dataset_key = 'landuse_projects'::text) AND (k.dataset_key = 'landuse_lots'::text) AND (k.missing_since IS NULL) AND ((k.payload ->> 'project_id'::text) = (r.payload ->> 'project_id'::text)) AND (COALESCE(NULLIF((k.payload ->> 'validated_block'::text), ''::text), (k.payload ->> 'unverified_block'::text)) ~ '^\d+$'::text) AND (COALESCE(NULLIF((k.payload ->> 'validated_lot'::text), ''::text), (k.payload ->> 'unverified_lot'::text)) ~ '^\d+$'::text))) x) rl ON (true))
+     LEFT JOIN LATERAL ( SELECT v.decision,
+            v.reviewer,
+            v.decided_at,
+            v.note
+           FROM core.link_reviews v
+          WHERE ((v.project_id = l.project_id) AND (v.dataset_key = l.dataset_key) AND (v.record_key = l.record_key))
+          ORDER BY v.decided_at DESC
+         LIMIT 1) d ON (true))
+  WHERE (l.status = 'queued'::text);
+
+
+--
 -- Name: lot_map; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -342,64 +474,6 @@ CREATE TABLE core.official_indicators (
     source_url text NOT NULL,
     note text,
     report_rank integer DEFAULT 0 NOT NULL
-);
-
-
---
--- Name: project_links; Type: TABLE; Schema: core; Owner: -
---
-
-CREATE TABLE core.project_links (
-    project_id text NOT NULL,
-    dataset_key text NOT NULL,
-    record_key text NOT NULL,
-    method text NOT NULL,
-    score numeric NOT NULL,
-    status text NOT NULL,
-    building_id text,
-    matched_on text,
-    source_date date,
-    superseded_by_review boolean DEFAULT false NOT NULL,
-    CONSTRAINT project_links_status_check CHECK ((status = ANY (ARRAY['auto'::text, 'queued'::text, 'accepted'::text, 'rejected'::text])))
-);
-
-
---
--- Name: projects; Type: TABLE; Schema: core; Owner: -
---
-
-CREATE TABLE core.projects (
-    project_id text NOT NULL,
-    name text,
-    borough smallint,
-    community_district smallint,
-    council_district smallint,
-    channel text NOT NULL,
-    rule_id text,
-    path text NOT NULL,
-    public_land boolean,
-    is_new_construction boolean NOT NULL,
-    quality_grade character(1),
-    total_homes integer,
-    counted_homes integer,
-    homes_0_30_ami integer,
-    homes_31_50_ami integer,
-    homes_51_80_ami integer,
-    homes_81_120_ami integer,
-    homes_121_165_ami integer,
-    source text DEFAULT 'hpd'::text NOT NULL,
-    is_candidate boolean DEFAULT false NOT NULL,
-    program_group text,
-    planned_tax_benefit text,
-    start_date date,
-    completion_date date,
-    homes_are_estimated boolean DEFAULT false NOT NULL,
-    grade_reason text,
-    visible_on date,
-    CONSTRAINT projects_channel_check CHECK ((channel = ANY (ARRAY['city_financed'::text, 'required_share'::text, 'unknown'::text]))),
-    CONSTRAINT projects_path_check CHECK ((path = ANY (ARRAY['rezoning'::text, 'as_of_right'::text, 'unknown'::text]))),
-    CONSTRAINT projects_quality_grade_check CHECK ((quality_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar]))),
-    CONSTRAINT projects_source_check CHECK ((source = ANY (ARRAY['hpd'::text, 'candidate'::text])))
 );
 
 
@@ -545,6 +619,83 @@ CREATE TABLE core.targets (
     source_url text,
     CONSTRAINT targets_kind_check CHECK ((kind = ANY (ARRAY['published'::text, 'interpolated'::text, 'derived'::text])))
 );
+
+
+--
+-- Name: stage_benchmarks; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.stage_benchmarks AS
+ WITH spans AS (
+         SELECT s.stage,
+            p.path,
+            p.channel AS project_type,
+            s.project_id,
+            s.building_id,
+            s.days,
+            s.is_open,
+            s.is_estimated
+           FROM ((core.stage_spans s
+             JOIN core.projects p USING (project_id))
+             LEFT JOIN core.buildings b ON ((b.building_id = s.building_id)))
+          WHERE (p.is_new_construction AND (NOT p.is_candidate) AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text) AND COALESCE(b.is_new_construction, true) AND (COALESCE(b.quality_grade, p.quality_grade) = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
+        )
+ SELECT stage,
+        CASE
+            WHEN (GROUPING(path) = 1) THEN 'all'::text
+            ELSE path
+        END AS path,
+        CASE
+            WHEN (GROUPING(project_type) = 1) THEN 'all'::text
+            ELSE project_type
+        END AS project_type,
+    count(*) FILTER (WHERE (NOT is_open)) AS closed_spans,
+    count(DISTINCT building_id) FILTER (WHERE (NOT is_open)) AS buildings,
+    count(DISTINCT project_id) FILTER (WHERE (NOT is_open)) AS projects,
+    percentile_cont((0.5)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS median_days,
+    percentile_cont((0.8)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS p80_days,
+    count(*) FILTER (WHERE is_open) AS open_spans,
+    avg(
+        CASE
+            WHEN is_estimated THEN 1.0
+            ELSE 0.0
+        END) FILTER (WHERE (NOT is_open)) AS estimated_share
+   FROM spans
+  GROUP BY GROUPING SETS ((stage, path, project_type), (stage, path), (stage, project_type), (stage))
+  WITH NO DATA;
+
+
+--
+-- Name: benchmark_comparison; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
+--
+
+CREATE MATERIALIZED VIEW mart.benchmark_comparison AS
+ WITH pairs(measure, comparison_order, stage, path, project_type) AS (
+         VALUES ('official_clock_median'::text,1,'official_clock'::text,'all'::text,'city_financed'::text), ('real_clock_median'::text,2,'real_clock'::text,'all'::text,'city_financed'::text), ('precertification_and_environmental_review'::text,3,'precertification'::text,'all'::text,'all'::text), ('predevelopment_and_financing'::text,4,'predevelopment'::text,'all'::text,'city_financed'::text), ('construction_after_permits'::text,5,'construction'::text,'all'::text,'required_share'::text), ('lease_up_median'::text,6,'lease_up'::text,'all'::text,'all'::text), ('conception_to_move_in'::text,7,'real_clock_to_occupied'::text,'all'::text,'city_financed'::text)
+        )
+ SELECT b.measure,
+    pr.comparison_order,
+    pr.stage,
+    pr.path,
+    pr.project_type,
+    s.median_days AS our_median_days,
+    s.p80_days AS our_p80_days,
+    s.closed_spans AS our_spans,
+    s.buildings AS our_buildings,
+    s.projects AS our_projects,
+    s.estimated_share AS our_estimated_share,
+    b.value_low,
+    b.value_high,
+    b.unit,
+    b.value_text,
+    b.kind,
+    b.source,
+    b.source_url,
+    b.note
+   FROM ((core.published_benchmarks b
+     LEFT JOIN pairs pr USING (measure))
+     LEFT JOIN mart.stage_benchmarks s ON (((s.stage = pr.stage) AND (s.path = pr.path) AND (s.project_type = pr.project_type))))
+  WITH NO DATA;
 
 
 --
@@ -1012,50 +1163,6 @@ CREATE MATERIALIZED VIEW mart.permits_quarterly AS
      CROSS JOIN through th)
      LEFT JOIN totals t ON (((t.fiscal_year = q.fiscal_year) AND (t.quarter = q.quarter) AND (NOT (t.borough IS DISTINCT FROM b.borough)))))
   WHERE ((b.borough IS NOT NULL) OR (t.jobs IS NOT NULL))
-  WITH NO DATA;
-
-
---
--- Name: stage_benchmarks; Type: MATERIALIZED VIEW; Schema: mart; Owner: -
---
-
-CREATE MATERIALIZED VIEW mart.stage_benchmarks AS
- WITH spans AS (
-         SELECT s.stage,
-            p.path,
-            p.channel AS project_type,
-            s.project_id,
-            s.building_id,
-            s.days,
-            s.is_open,
-            s.is_estimated
-           FROM ((core.stage_spans s
-             JOIN core.projects p USING (project_id))
-             LEFT JOIN core.buildings b ON ((b.building_id = s.building_id)))
-          WHERE (p.is_new_construction AND (NOT p.is_candidate) AND (p.rule_id IS DISTINCT FROM 'down_payment_assistance'::text) AND COALESCE(b.is_new_construction, true) AND (COALESCE(b.quality_grade, p.quality_grade) = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
-        )
- SELECT stage,
-        CASE
-            WHEN (GROUPING(path) = 1) THEN 'all'::text
-            ELSE path
-        END AS path,
-        CASE
-            WHEN (GROUPING(project_type) = 1) THEN 'all'::text
-            ELSE project_type
-        END AS project_type,
-    count(*) FILTER (WHERE (NOT is_open)) AS closed_spans,
-    count(DISTINCT building_id) FILTER (WHERE (NOT is_open)) AS buildings,
-    count(DISTINCT project_id) FILTER (WHERE (NOT is_open)) AS projects,
-    percentile_cont((0.5)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS median_days,
-    percentile_cont((0.8)::double precision) WITHIN GROUP (ORDER BY ((days)::double precision)) FILTER (WHERE (NOT is_open)) AS p80_days,
-    count(*) FILTER (WHERE is_open) AS open_spans,
-    avg(
-        CASE
-            WHEN is_estimated THEN 1.0
-            ELSE 0.0
-        END) FILTER (WHERE (NOT is_open)) AS estimated_share
-   FROM spans
-  GROUP BY GROUPING SETS ((stage, path, project_type), (stage, path), (stage, project_type), (stage))
   WITH NO DATA;
 
 
@@ -1721,21 +1828,6 @@ CREATE TABLE raw.record_history (
 
 
 --
--- Name: records; Type: TABLE; Schema: raw; Owner: -
---
-
-CREATE TABLE raw.records (
-    dataset_key text NOT NULL,
-    record_key text NOT NULL,
-    payload jsonb NOT NULL,
-    payload_hash text NOT NULL,
-    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    missing_since timestamp with time zone
-);
-
-
---
 -- Name: buildings buildings_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -1878,6 +1970,13 @@ CREATE INDEX stage_spans_project ON core.stage_spans USING btree (project_id);
 --
 
 CREATE INDEX stage_spans_stage_idx ON core.stage_spans USING btree (stage);
+
+
+--
+-- Name: benchmark_comparison_key; Type: INDEX; Schema: mart; Owner: -
+--
+
+CREATE UNIQUE INDEX benchmark_comparison_key ON mart.benchmark_comparison USING btree (measure);
 
 
 --
@@ -2085,4 +2184,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('0004'),
     ('0005'),
     ('0006'),
-    ('0007');
+    ('0007'),
+    ('0008');
