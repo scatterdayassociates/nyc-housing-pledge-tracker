@@ -378,3 +378,28 @@ David approved downloading the Fair Housing Growth Strategy final report on Dece
    - `/api/revalidate` refused a missing or wrong secret and accepted the right one.
 
    The copy was then dropped. The 5 links stay queued for David: hpd-50467, hpd-51103, hpd-52723, hpd-63122 and hpd-67200.
+
+## Production (decided December 15, 2026, milestone 8)
+
+1. **Address:** Vercel project `nyc-housing-pledge-tracker` in the Scatterday team (Pro plan), at https://nyc-housing-pledge-tracker.vercel.app, chosen by David. Root directory `web`, Next.js, Node.js 24 (the team's other projects use 24). The GitHub repository is connected: pushes to `main` deploy to production, and other branches get preview deployments behind Vercel's standard protection.
+2. **Database:** Neon `nyc-housing-pledge-tracker-db`, added through the Vercel Marketplace on the free plan (1 gigabyte, confirmed by Neon's `neon.max_cluster_size`), in the Washington region (`iad1`), next to Vercel's default function region. Neon runs Postgres 18; local and CI stay on 16.
+   - **Connected to the development environment only.** The integration's owner strings (read and write) never reach a production or preview build. The site gets only the two logins below, set by script.
+3. **First load: a copy of the local database,** chosen by David so that 576 review decisions, 35,543 rows of change history and the incremental resume points carry over.
+   - **Method:** `pg_dump -Fc --no-owner --no-acl`, then `pg_restore` into Neon's direct string, which took 44 seconds.
+   - **Checks:** all 43 tables match row for row, dbmate shows 0001 to 0008 applied, and Neon held 621 megabytes.
+   - **From now on, Neon is the live database:** reviews happen on the live review page, and the local database is the development copy.
+4. **Roles live in `db/roles.sql`, not a migration.** Roles belong to the whole server, so rolling a migration back in one database could not drop roles another database still uses.
+   - **`web_reader`:** reads `mart` (default privileges cover later mart views) and `core.counting_rules`.
+   - **`link_reviewer`:** reads `core.link_review_queue` and reads and adds to `core.link_reviews`.
+   - **Tests:** `pipeline/tests/test_roles.py` checks both, and what each is refused, inside a rolled-back transaction.
+   - **The nightly run reapplies the file** after any new migration.
+5. **Logins and secrets: `scripts/production-secrets.sh`, run by David.**
+   - **Logins:** it creates `tracker_web` (in `web_reader`) and `tracker_review` (in `link_reviewer`) with random passwords, each with a 30-second statement limit.
+   - **Storage:** it stores every secret in Vercel and GitHub by pipe and prints only names, so no person or tool sees a value. Running it again changes all of them.
+   - **No `channel_binding`:** the web logins' strings leave out the `channel_binding` setting from Neon's own strings, which the web app's driver does not take.
+   - **`ADMIN_PASSWORD`** is set by hand in the Vercel dashboard. Until then, the live review page stays closed.
+6. **Nightly run:** `.github/workflows/nightly.yml` at 08:00 UTC (3 a.m. in New York in winter, 4 a.m. in summer), one run at a time, with a 120-minute limit.
+   - **Steps:** migrations and role grants, then ingest, link, stages, reconcile, marts and forecast, then the site refresh.
+   - **If reconcile fails,** the run stops before the marts, the site keeps its last checked figures, and GitHub emails the failure.
+   - **Reports** are kept for 30 days as a run artifact.
+7. **Footer:** it now shows the time of the last successful run, such as "Last updated December 16, 2026, at 3:41 a.m. Eastern time". That is the last mart refresh, which happens only after reconcile passes.

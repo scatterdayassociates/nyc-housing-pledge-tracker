@@ -14,3 +14,4 @@ coverage/
 pipeline/reports/review_queue*.csv
 pipeline/reports/review_queue*.xlsx
 pipeline/reports/~$*
+.vercel

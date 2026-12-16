@@ -45,6 +45,18 @@ export function date(iso: string): string {
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
+/**
+ * "2026-12-16 03:41", already in New York time, -> "December 16, 2026, at 3:41 a.m.". Midnight
+ * reads 12 a.m. and noon 12 p.m.
+ */
+export function dateTime(iso: string): string {
+  const match = /^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})/.exec(iso);
+  if (!match) throw new TypeError(`expected an ISO date and time, got "${iso}"`);
+  const hour = Number(match[1]);
+  const clock = `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]} ${hour < 12 ? "a.m." : "p.m."}`;
+  return `${date(iso)}, at ${clock}`;
+}
+
 /** "2026-06-30" -> "June 2026". */
 export function monthYear(iso: string): string {
   const [y, m] = parts(iso);

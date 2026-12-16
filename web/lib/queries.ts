@@ -29,6 +29,8 @@ export type Source = {
   url: string | null;
   updatedOn: string | null;
   retrievedOn: string | null;
+  /** The same moment with its time, "2026-12-16 03:41", in New York time. */
+  retrievedAt: string | null;
   dataThrough: string | null;
 };
 
@@ -40,6 +42,7 @@ export async function getSources(): Promise<Record<string, Source>> {
     select source_key, kind, name, publisher, url,
       to_char(source_updated_at at time zone 'America/New_York', 'YYYY-MM-DD') as updated_on,
       to_char(retrieved_at at time zone 'America/New_York', 'YYYY-MM-DD') as retrieved_on,
+      to_char(retrieved_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as retrieved_at,
       data_through::text as data_through
     from mart.meta`;
   return Object.fromEntries(plain(rows).map((row) => [row.sourceKey, row]));

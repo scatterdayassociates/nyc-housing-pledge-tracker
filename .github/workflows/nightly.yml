@@ -1,0 +1,65 @@
+name: nightly
+
+# The nightly pipeline run against the production database (Neon), then a refresh of the live site.
+# Runs at 08:00 UTC: 3 a.m. in New York in winter, 4 a.m. in summer. Run it by hand from the
+# Actions tab or with `gh workflow run nightly`.
+#
+# A failed totals check (reconcile) stops the run before the mart views refresh, so the site keeps
+# its last checked figures, and GitHub emails the failure. Secrets are set by
+# scripts/production-secrets.sh; see "Production" in README.md.
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      DBMATE_MIGRATIONS_DIR: db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Apply new database migrations and role grants
+        run: |
+          curl -fsSL -o /usr/local/bin/dbmate https://github.com/amacneil/dbmate/releases/latest/download/dbmate-linux-amd64
+          chmod +x /usr/local/bin/dbmate
+          dbmate up
+          psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f db/roles.sql
+      - name: Ingest every dataset and the seeds
+        run: uv run --project pipeline pipeline ingest --all
+      - name: Link records into projects
+        run: uv run --project pipeline pipeline link
+      - name: Date each project's stages
+        run: uv run --project pipeline pipeline stages
+      - name: Check totals against the official reports
+        run: uv run --project pipeline pipeline reconcile
+      - name: Refresh the mart views
+        run: uv run --project pipeline pipeline marts
+      - name: Forecast, back-test, bottleneck flags and reform scorecard
+        run: uv run --project pipeline pipeline forecast
+      - name: Refresh the live site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+        run: |
+          curl -fsS -X POST "$SITE_URL/api/revalidate" -H "x-revalidate-secret: $REVALIDATE_SECRET"
+      - name: Keep the run's reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ github.run_id }}
+          path: pipeline/reports/
+          retention-days: 30

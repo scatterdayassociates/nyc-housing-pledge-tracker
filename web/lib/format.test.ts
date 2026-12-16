@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   date,
+  dateTime,
   daysBetween,
   duration,
   durationRange,
@@ -30,6 +31,13 @@ describe("format", () => {
     expect(range(5, 5)).toBe("5");
   });
 
+  it("formats a date and time on a twelve-hour clock", () => {
+    expect(dateTime("2026-12-16 03:41")).toBe("December 16, 2026, at 3:41 a.m.");
+    expect(dateTime("2026-12-16 00:05")).toBe("December 16, 2026, at 12:05 a.m.");
+    expect(dateTime("2026-12-16 12:00")).toBe("December 16, 2026, at 12:00 p.m.");
+    expect(dateTime("2026-12-16T23:59")).toBe("December 16, 2026, at 11:59 p.m.");
+    expect(() => dateTime("2026-12-16")).toThrow();
+  });
   it("formats dates without shifting the day", () => {
     expect(date("2026-06-30")).toBe("June 30, 2026");
     expect(date("2026-07-01")).toBe("July 1, 2026");
