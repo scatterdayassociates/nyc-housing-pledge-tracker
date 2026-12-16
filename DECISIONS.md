@@ -398,10 +398,20 @@ David approved downloading the Fair Housing Growth Strategy final report on Dece
    - **Storage:** it stores every secret in Vercel and GitHub by pipe and prints only names, so no person or tool sees a value. Running it again changes all of them.
    - **No `channel_binding`:** the web logins' strings leave out the `channel_binding` setting from Neon's own strings, which the web app's driver does not take.
    - **`ADMIN_PASSWORD`** is set by hand in the Vercel dashboard. Until then, the live review page stays closed.
-6. **Nightly run:** `.github/workflows/nightly.yml` at 08:00 UTC (3 a.m. in New York in winter, 4 a.m. in summer), one run at a time, with a 120-minute limit.
+6. **Nightly run:** `.github/workflows/nightly.yml` at 08:17 UTC (3:17 a.m. in New York in winter, 4:17 a.m. in summer), one run at a time, with a 120-minute limit. It first ran at 08:00 UTC. After the first scheduled run started 10 and a half hours late, it was moved to 17 minutes past the hour, because GitHub delays scheduled runs most at the top of the hour.
    - **Steps:** migrations and role grants, then ingest, link, stages, reconcile, marts and forecast, then the site refresh.
    - **If reconcile fails,** the run stops before the marts, the site keeps its last checked figures, and GitHub emails the failure.
    - **Reports** are kept for 30 days as a run artifact.
    - **First runs, December 16, 2026:** GitHub started the scheduled run 10 and a half hours late, at 1:36 p.m. Eastern time, which GitHub can do when its runners are busy. That run took 4 and a half minutes and caught up two weeks of records. The run started by hand at 3:20 p.m. took 4 minutes, passed reconcile and refreshed the live site. Neon then held 719 megabytes.
    - **New York time:** the run sets `TZ` and `PGTZ` to `America/New_York`. Neon's server clock and GitHub's runners use Coordinated Universal Time, so without them a run in a New York evening would date the data to the next day. The first load showed this: views recomputed at 7:38 p.m. on December 15 read "December 16".
 7. **Footer:** it now shows the time of the last successful run, such as "Last updated December 16, 2026, at 3:41 a.m. Eastern time". That is the last mart refresh, which happens only after reconcile passes.
+8. **Incremental loads now flag rows the source has dropped (December 16, 2026).**
+   - **What went wrong:** between December 2 and 16, the Department of Buildings republished its new-system job filings dataset, and the Open Data portal gave 70,787 rows new row ids. Rows are stored by that id. An incremental load fetches only changed rows and never flagged the old ids, so the first production run kept 69,764 filings twice: 54 megabytes.
+   - **Effect on the site:** small. Jobs are merged by job number, so homes were not counted twice. For 4,680 filings, though, the merge could pick up a stale status or date from the old copy.
+   - **The fix:** after fetching changed rows, an incremental load lists every row id the source has now (ids only, a few small pages). Like a full load, it then flags the rest as missing, and every reader skips rows flagged missing.
+   - **Safeguard:** if the list is empty, or leaves out a row the same run just fetched, nothing is flagged and that dataset's load fails.
+   - **First run on the development copy:**
+     - new-system filings: 69,867 old copies flagged;
+     - older-system filings: 163 rows the source had deleted, now flagged;
+     - new-system certificates: 25.
+   - **Flagged rows still take space,** as raw data keeps every row. Deleting rows flagged for a long time would reclaim it; that would change the raw-data rule, so it is not done.

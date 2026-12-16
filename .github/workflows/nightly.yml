@@ -1,7 +1,8 @@
 name: nightly
 
 # The nightly pipeline run against the production database (Neon), then a refresh of the live site.
-# Runs at 08:00 UTC: 3 a.m. in New York in winter, 4 a.m. in summer. Run it by hand from the
+# Runs at 08:17 UTC: 3:17 a.m. in New York in winter, 4:17 a.m. in summer. It runs a few minutes
+# past the hour because GitHub delays scheduled runs most at the top of the hour. Run it by hand from the
 # Actions tab or with `gh workflow run nightly`.
 #
 # A failed totals check (reconcile) stops the run before the mart views refresh, so the site keeps
@@ -10,7 +11,7 @@ name: nightly
 
 on:
   schedule:
-    - cron: "0 8 * * *"
+    - cron: "17 8 * * *"
   workflow_dispatch: {}
 
 concurrency:

@@ -3,6 +3,11 @@
 Pages through a dataset ordered by :id, sends the app token on every request, retries with
 backoff, filters at the source, pulls incrementally on :updated_at where the catalog says so,
 and upserts rows into raw.records (with history for datasets marked track_changes).
+
+Every load, full or incremental, flags the rows the source no longer has. An incremental load
+learns which rows those are by listing the row ids the source has now, which is a few small
+pages. This matters when a publisher reissues a dataset: every row comes back under a new id,
+and without the list the old copies would stay current beside the new ones.
 """
 
 from __future__ import annotations
@@ -91,9 +96,21 @@ class SocrataClient:
 
     def rows(self, dataset: Dataset, updated_since: datetime | None = None) -> Iterator[list[dict]]:
         """Yield pages of rows for a dataset."""
+        return self._pages(dataset, updated_since, ids_only=False)
+
+    def row_ids(self, dataset: Dataset) -> Iterator[list[str]]:
+        """Yield pages of the row ids the source has now, under the dataset's filter."""
+        for page in self._pages(dataset, None, ids_only=True):
+            yield [row[":id"] for row in page if row.get(":id")]
+
+    def _pages(
+        self, dataset: Dataset, updated_since: datetime | None, *, ids_only: bool
+    ) -> Iterator[list[dict]]:
         offset = 0
         while True:
-            params = build_params(dataset, updated_since, offset=offset, limit=PAGE_SIZE)
+            params = build_params(
+                dataset, updated_since, offset=offset, limit=PAGE_SIZE, ids_only=ids_only
+            )
             page = self.get_json(f"/resource/{dataset.identifier}.json", params)
             if page:
                 yield page
@@ -115,9 +132,19 @@ def soql_timestamp(moment: datetime) -> str:
 
 
 def build_params(
-    dataset: Dataset, updated_since: datetime | None, *, offset: int, limit: int
+    dataset: Dataset,
+    updated_since: datetime | None,
+    *,
+    offset: int,
+    limit: int,
+    ids_only: bool = False,
 ) -> dict[str, str]:
-    select = ":id, :updated_at, " + ", ".join(dataset.select) if dataset.select else ":*, *"
+    if ids_only:
+        select = ":id"
+    elif dataset.select:
+        select = ":id, :updated_at, " + ", ".join(dataset.select)
+    else:
+        select = ":*, *"
     clauses = []
     if dataset.filter:
         clauses.append(f"({dataset.filter})")
@@ -224,8 +251,42 @@ def start_run_keys(conn: psycopg.Connection) -> None:
         cur.execute("truncate run_keys")
 
 
+def list_current_keys(conn: psycopg.Connection, client: SocrataClient, dataset: Dataset) -> int:
+    """For an incremental load: add every row id the source has now to run_keys, so
+    mark_missing can flag the rest. Returns how many ids the source listed."""
+    listed = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            # No key: a row can repeat across pages if the source changes while it is paged.
+            "create temp table if not exists listed_keys (record_key text not null) on commit drop"
+        )
+        cur.execute("truncate listed_keys")
+        for ids in client.row_ids(dataset):
+            with cur.copy("copy listed_keys (record_key) from stdin") as copy:
+                for record_key in ids:
+                    copy.write_row((record_key,))
+            listed += len(ids)
+        # Every row this run just fetched must be on the list; if not, the list is unreliable
+        # and nothing is flagged.
+        cur.execute(
+            "select count(*) from run_keys k "
+            "where not exists (select 1 from listed_keys l where l.record_key = k.record_key)"
+        )
+        unlisted = cur.fetchone()[0]
+        if listed == 0 or unlisted:
+            raise SocrataError(
+                f"the source's list of row ids is incomplete ({listed:,} listed, "
+                f"{unlisted:,} fetched rows not on it); no rows were flagged missing"
+            )
+        cur.execute(
+            "insert into run_keys (record_key) select distinct record_key from listed_keys "
+            "on conflict do nothing"
+        )
+    return listed
+
+
 def mark_missing(conn: psycopg.Connection, dataset_key: str) -> int:
-    """After a full load, flag rows the source no longer has. Nothing is deleted."""
+    """After a load, flag rows the source no longer has. Nothing is deleted."""
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -290,8 +351,9 @@ def ingest_dataset(
             summary.fetched += result.fetched
             summary.inserted += result.inserted
             summary.changed += result.changed
-        if mode == "full":
-            summary.missing = mark_missing(conn, dataset.key)
+        if mode == "incremental":
+            list_current_keys(conn, client, dataset)
+        summary.missing = mark_missing(conn, dataset.key)
         with conn.cursor() as cur:
             cur.execute(
                 "select count(*) from raw.records where dataset_key = %s and missing_since is null",

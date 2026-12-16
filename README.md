@@ -27,7 +27,7 @@ The site runs at https://nyc-housing-pledge-tracker.vercel.app.
 | --- | --- | --- |
 | Web app | Vercel project `nyc-housing-pledge-tracker` (Scatterday team) | Root directory `web`, Node.js 24. Every push to `main` deploys to production; other branches get protected preview deployments. |
 | Database | Neon `nyc-housing-pledge-tracker-db`, free plan, Washington region | Added through the Vercel Marketplace and connected to the project's development environment only, so the owner's connection never reaches a build. |
-| Nightly run | `.github/workflows/nightly.yml` | 08:00 UTC: migrations and role grants, ingest, link, stages, reconcile, marts, forecast, then a refresh of the live site. |
+| Nightly run | `.github/workflows/nightly.yml` | 08:17 UTC: migrations and role grants, ingest, link, stages, reconcile, marts, forecast, then a refresh of the live site. |
 
 **Database logins.** The web app reads through `tracker_web`, which belongs to the `web_reader` role. The review page saves decisions through `tracker_review`, which belongs to `link_reviewer`. Both roles are defined in `db/roles.sql`. The nightly run connects as the owner.
 

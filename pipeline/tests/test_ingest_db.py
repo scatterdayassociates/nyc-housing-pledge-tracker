@@ -47,13 +47,19 @@ def test_untracked_dataset_keeps_no_history(conn):
     assert _history(conn, PLAIN.key) == 0
 
 
-def _portal(rows, updated_at=1_790_000_000):
+def _portal(rows, updated_at=1_790_000_000, ids=None):
+    """A fake portal serving rows. A request for row ids alone gets the ids the source lists
+    now: by default those of rows."""
     seen = []
+    listed = [row[":id"] for row in rows] if ids is None else ids
 
     def handler(request):
-        seen.append(dict(request.url.params))
+        params = dict(request.url.params)
+        seen.append(params)
         if request.url.path.startswith("/api/views/"):
             return httpx.Response(200, json={"rowsUpdatedAt": updated_at, "columns": []})
+        if params.get("$select") == ":id":
+            return httpx.Response(200, json=[{":id": i} for i in listed])
         return httpx.Response(200, json=rows)
 
     return SocrataClient("t", transport=httpx.MockTransport(handler), sleep=lambda s: None), seen
@@ -64,9 +70,13 @@ def test_ingest_records_run_and_second_incremental_run_uses_updated_at(conn):
     client, seen = _portal([{":id": "1", "a": "x"}])
     first = ingest_dataset(conn, client, dataset)
     assert (first.status, first.mode, first.inserted, first.total) == ("success", "full", 1, 1)
+    seen.clear()
     second = ingest_dataset(conn, client, dataset)
     assert second.mode == "incremental"
-    assert ":updated_at >" in seen[-1]["$where"]
+    pulls = [r for r in seen if r.get("$select") not in (None, ":id")]
+    listings = [r for r in seen if r.get("$select") == ":id"]
+    assert pulls and all(":updated_at >" in r["$where"] for r in pulls)
+    assert listings and all(":updated_at" not in r.get("$where", "") for r in listings)
     status, source_updated = conn.execute(
         "select status, source_updated_at from raw.dataset_runs where dataset_key = %s "
         "order by run_id desc limit 1",
@@ -116,10 +126,58 @@ def test_full_load_leaves_unchanged_rows_untouched_and_flags_missing(conn):
     assert (summary.missing, summary.total) == (0, 2)
 
 
-def test_incremental_load_never_flags_missing(conn):
+def _flagged(conn, key):
+    return [
+        k
+        for (k,) in conn.execute(
+            "select record_key from raw.records "
+            "where dataset_key = %s and missing_since is not null order by record_key",
+            (key,),
+        ).fetchall()
+    ]
+
+
+def test_incremental_load_flags_rows_the_source_no_longer_lists(conn):
     dataset = Dataset("inc_missing_test", "ffff-6666", "I", "incremental", False)
     client, _ = _portal([{":id": "1", "a": "x"}, {":id": "2", "a": "y"}])
     ingest_dataset(conn, client, dataset)
-    client, _ = _portal([])
+    client, _ = _portal([], ids=["1", "2"])  # nothing changed, nothing left
     summary = ingest_dataset(conn, client, dataset)
     assert (summary.mode, summary.missing, summary.total) == ("incremental", 0, 2)
+    client, _ = _portal([], ids=["1"])  # row 2 has left the source
+    summary = ingest_dataset(conn, client, dataset)
+    assert (summary.mode, summary.missing, summary.total) == ("incremental", 1, 1)
+    assert _flagged(conn, dataset.key) == ["2"]
+
+
+def test_reissued_dataset_retires_the_old_copies(conn):
+    # December 2026: the Department of Buildings republished its filings, and every row came
+    # back under a new id. The new copies are current; the old ones are flagged, not kept.
+    dataset = Dataset("reissue_test", "gggg-7777", "R", "incremental", False)
+    client, _ = _portal([{":id": "1", "a": "x"}, {":id": "2", "a": "y"}])
+    ingest_dataset(conn, client, dataset)
+    client, _ = _portal([{":id": "101", "a": "x"}, {":id": "102", "a": "y"}])
+    summary = ingest_dataset(conn, client, dataset)
+    assert (summary.mode, summary.inserted, summary.missing, summary.total) == (
+        "incremental",
+        2,
+        2,
+        2,
+    )
+    assert _flagged(conn, dataset.key) == ["1", "2"]
+
+
+def test_incomplete_id_list_flags_nothing_and_fails_the_dataset(conn):
+    dataset = Dataset("bad_list_test", "hhhh-8888", "L", "incremental", False)
+    client, _ = _portal([{":id": "1", "a": "x"}, {":id": "2", "a": "y"}])
+    ingest_dataset(conn, client, dataset)
+    for rows, ids in (([{":id": "3", "a": "z"}], ["1", "2"]), ([], [])):
+        # A fetched row missing from the list, or an empty list: the list can't be trusted.
+        client, _ = _portal(rows, ids=ids)
+        summary = ingest_dataset(conn, client, dataset)
+        assert summary.status == "failed" and "incomplete" in summary.error
+        assert _flagged(conn, dataset.key) == []
+    keys = conn.execute(
+        "select record_key from raw.records where dataset_key = %s order by 1", (dataset.key,)
+    ).fetchall()
+    assert keys == [("1",), ("2",)]

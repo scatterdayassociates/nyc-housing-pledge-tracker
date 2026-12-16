@@ -34,6 +34,13 @@ def test_params_full_load_selects_everything_without_where():
     assert "$where" not in params
 
 
+def test_params_for_listing_row_ids_keep_the_filter_only():
+    params = build_params(FILTERED, None, offset=0, limit=10, ids_only=True)
+    assert params["$select"] == ":id"
+    assert params["$where"] == f"({FILTERED.filter})"
+    assert params["$order"] == ":id"
+
+
 def test_incremental_timestamp_is_converted_to_utc():
     from datetime import timedelta, timezone
 
