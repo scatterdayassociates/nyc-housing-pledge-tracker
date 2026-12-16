@@ -402,4 +402,5 @@ David approved downloading the Fair Housing Growth Strategy final report on Dece
    - **Steps:** migrations and role grants, then ingest, link, stages, reconcile, marts and forecast, then the site refresh.
    - **If reconcile fails,** the run stops before the marts, the site keeps its last checked figures, and GitHub emails the failure.
    - **Reports** are kept for 30 days as a run artifact.
+   - **New York time:** the run sets `TZ` and `PGTZ` to `America/New_York`. Neon's server clock and GitHub's runners use Coordinated Universal Time, so without them a run in a New York evening would date the data to the next day. The first load showed this: views recomputed at 7:38 p.m. on December 15 read "December 16".
 7. **Footer:** it now shows the time of the last successful run, such as "Last updated December 16, 2026, at 3:41 a.m. Eastern time". That is the last mart refresh, which happens only after reconcile passes.

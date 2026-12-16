@@ -27,6 +27,10 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      # "Today" is New York's date, in Python (TZ) and in every database session (PGTZ), so a
+      # run in a New York evening never dates the data to tomorrow.
+      TZ: America/New_York
+      PGTZ: America/New_York
       DBMATE_MIGRATIONS_DIR: db/migrations
       DBMATE_NO_DUMP_SCHEMA: "true"
     steps:
